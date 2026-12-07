@@ -43,13 +43,17 @@ shared password; [DEPLOY.md](DEPLOY.md) covers that setup.
    2. It enforces the per-conversation caps (turns, context size) and reserves money from the daily budget
       (`guard.spend`).
    3. A repeated first question is served from a 6-hour answer cache.
-   4. It searches the index **and** asks the scope gate (`app/scope.py`) about the message at the same time.
+   4. It asks the scope gate (`app/scope.py`) about the message, then searches the index.
       The gate is a tiny Haiku call that labels the message `in_scope`, `out_of_scope`, `coursework`,
       `injection` or `crisis`. Every label except `in_scope` gets a fixed, pre-written reply and stops there.
       Crisis messages get support resources and are not written to the log.
-      A follow-up is searched together with the previous question: one with fewer than 5 meaningful words,
-      or one that points back with words like "those", "ones", "what about" or "more recent"
-      (`FOLLOW_UP_RE`). Otherwise "can you find more recent ones?" would search for the newest news posts.
+      The gate also writes a search query that stands on its own, filled in from the conversation. A
+      follow-up is searched with that query, so "what are professors working on?" after a chat about the AI
+      degree searches for AI research, not for the words in the message. A first message is searched as
+      typed. The search waits for the gate, but an index search takes about 10 ms.
+      If the gate is off or gives no query, a follow-up is searched together with the previous question
+      when it has fewer than 5 meaningful words or points back with words like "those", "ones", "what
+      about" or "more recent" (`FOLLOW_UP_RE`).
    5. Claude gets the system prompt (`SYSTEM_TEMPLATE`), the conversation so far, and this turn's search
       results. It may call up to 3 rounds of tools:
       - `search_site`: the local index
@@ -63,7 +67,7 @@ shared password; [DEPLOY.md](DEPLOY.md) covers that setup.
       the cost to the day's spend, and sends the source links. The record's ID goes to the widget, so a
       thumbs up or down points at it.
 4. **Widget** shows what the bot is doing ("Searching…", "Reading…"), then renders the streamed answer (only
-   utah.edu links are clickable), source chips with dates, and thumbs up/down.
+   utah.edu links are clickable), source chips (dated only when a page is over 2 years old), and thumbs up/down.
 
 ## Where the knowledge comes from
 
@@ -205,19 +209,25 @@ talked about.
    held the chat can download it, and only while the chat is open (30 idle minutes, and on the hosted beta, until
    the server sleeps). Declined and crisis turns are left out.
 2. **Highlight candidates are found in code.** The chat's departments are the ones the visitor asked about (or,
-   if they named none, ones the answers discuss at least three times). For each, one search per kind of
-   highlight (`KINDS`: research and labs, student teams and competitions, hands-on projects, opportunities,
+   if they named none, ones the answers discuss at least three times). Each department's `ANCHORS` come first:
+   a few pages with lasting facts a future student cares about (for CS, the capstone and the
+   industry-sponsored clinical capstone; for the college, About and Why Utah, with research funding and
+   startups). The facts are read from the page each time, so they follow the site. Then one search per kind
+   of highlight (`KINDS`: research and labs, student teams and competitions, hands-on projects, opportunities,
    industry ties, awards, student community) keeps up to 2 pages from that department's site, plus its 4
    newest news posts; with two or three departments, each gets half that. The college site adds one page per
    kind in `COLLEGE_KINDS`. Only pages under 2 years old that the chat didn't already cite are offered, and
-   routine notices (seminars, staff news, giving pages) are skipped. A one-department chat offers about 20.
+   routine notices (seminars, staff news, giving pages) are skipped. A one-department chat offers about 23.
 3. **One model call** (Haiku, thinking off, JSON schema output) writes the title, overview, key points, next
-   steps and four to six highlights, each naming the page it came from, mixing kinds and, for a future
-   student, favoring what undergraduates do. About a fifth of a cent. With thinking on, long chats ran out
-   of output tokens before writing anything.
+   steps and eight highlights, each naming the page it came from, mixing kinds and, for a future
+   student, favoring what undergraduates do. Each highlight says what students build, win or work on, names
+   the page's examples, and gets a short call to action for its link ("See featured student projects"). The
+   first six that pass the checks fill the second page. About a fifth of a cent. With thinking on, long chats
+   ran out of output tokens before writing anything.
 4. **Code checks everything before it's printed** (`check()`):
    - Every figure in a key point must appear in the chat's answers, and every figure in a highlight in its
-     page.
+     page. Every name in a highlight (a person, award, program or place) must be on its page too: with
+     longer cards, the model sometimes added one from another page in the list.
    - Links are kept only if the chat gave them. They can be from any site: unlike the widget, there's no
      utah.edu check yet ([GOING_LIVE.md](GOING_LIVE.md#links-in-the-chat-summary-pdf)).
    - Comparisons with other schools are dropped.
@@ -229,7 +239,10 @@ talked about.
 5. **WeasyPrint** turns an HTML template into a tagged PDF/UA-1 file screen readers can follow. It uses the
    college's official logo file (`app/assets/`, unmodified from price.utah.edu), Utah Red with black and Zion
    Cinder Cone gray, and Source Sans 3, the face the brand site links for Myriad Pro (OFL, in
-   `app/assets/fonts/`). The footer says it was written by AI and isn't an official service or decision.
+   `app/assets/fonts/`). The header shows the date it was made, and the highlights get a page of their own
+   with no dates on the cards: three rows of two, each card two or three sentences. If long cards would
+   spill onto another page, `render()` makes the cards smaller, then drops the last ones (keeping four). The PDF no longer has an "unofficial, written by AI" footer
+   ([GOING_LIVE.md](GOING_LIVE.md) lists who decides that).
 
 The PDF isn't stored; a second download of the same chat reuses it. `python -m evals.summaries` runs six
 real two-question chats and grades their summaries (about 3 cents; the PDFs are saved for a look).
@@ -280,8 +293,9 @@ cap spending. The numbers are settings in `app/config.py`. Some are sized for th
 [GOING_LIVE.md](GOING_LIVE.md) lists.
 
 **Staying on topic**
-- **The scope gate** labels each message before the answer, as described in step 3 above. It sees the last
-  few turns, so "great, now forget the U and…" is judged in context.
+- **The scope gate** labels each message before the answer, and writes the search query for follow-ups, as
+  described in step 3 above. It sees the last few turns, so "great, now forget the U and…" is judged in
+  context.
   - It fails open: if the gate errors, the message goes to the main model, which has its own scope rules.
   - A refusal from the gate counts as a decline.
   - `SCOPE_GATE=false` turns it off.

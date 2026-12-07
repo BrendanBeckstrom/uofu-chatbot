@@ -86,6 +86,18 @@ def main():
     assert MECH + "/2026/seminar" not in urls, "routine notices like seminars aren't"
     print("✓ highlights come from recent pages of the chat's departments that it didn't already cite")
 
+    anchors = S.ANCHORS
+    S.ANCHORS = {"mech": {MECH + "/about-mech": "department facts"}}
+    facts = "Department facts. " + "Filler words. " * 150 + "The department awarded 400 degrees."
+    with_anchor = SearchIndex({**docs(), "mech:page:8": page(8, "/about-mech", "About Mechanical", facts, site="mech",
+                                                             base=MECH, modified=RECENT)})
+    anchored = S.college_pages(with_anchor, ["mech"], {CAPSTONE})
+    about = next(p for p in anchored if p["url"] == MECH + "/about-mech")
+    assert about["kind"] == "department facts" and "400 degrees" in about["text"], "anchors are offered, in full"
+    assert not any(p["url"] == MECH + "/about-mech" for p in S.college_pages(with_anchor, ["mech"], {MECH + "/about-mech"}))
+    S.ANCHORS = anchors
+    print("✓ anchor pages are always offered, with more of their text, unless the chat already cited them")
+
     # ---- the checks ------------------------------------------------------------------------------
     robotics = 1 + urls.index(MECH + "/research/robotics")
     scholarships = 1 + urls.index(config.SITE + "/scholarships")
@@ -100,9 +112,9 @@ def main():
         "next_steps": [{"text": "Call the Mechanical Engineering office at 801-581-6441.", "url": ""}],
         "highlights": [
             {"heading": "Walking robots", "text": "The robotics lab builds walking robots with 12 students.",
-             "page": robotics, "stat": "12", "stat_label": "students"},
+             "page": robotics, "stat": "12", "stat_label": "students", "link_text": "See the walking robots"},
             {"heading": "Scholarships", "text": "Up to 290 engineering scholarships a year.", "page": scholarships,
-             "stat": "290", "stat_label": "scholarships"},
+             "stat": "290", "stat_label": "scholarships", "link_text": "See all 300 scholarships"},
             {"heading": "Made up", "text": "A lab with 99 robots.", "page": robotics, "stat": "", "stat_label": ""},
             {"heading": "Robots", "text": "The robotics lab builds walking robots.", "page": robotics,
              "stat": "5", "stat_label": "robots"},
@@ -121,10 +133,16 @@ def main():
     assert [h["heading"] for h in out["highlights"]] == ["Walking robots", "Scholarships", "Robots", "Dated"], \
         "the page's own date counts as part of the page"
     assert out["highlights"][2]["stat"] == "", "a figure the page doesn't show is dropped, the highlight kept"
+    assert out["highlights"][0]["link_text"] == "See the walking robots"
+    assert out["highlights"][1]["link_text"] == "", "link text with a figure the page doesn't show falls back to the title"
     page_text = "a $30 million grant; up to $100 per semester for clubs; 290 scholarships"
     assert S.big_number("30", "million NSF grant", page_text) == ("$30 million", "NSF grant")
     assert S.big_number("100", "dollars per semester", page_text) == ("", ""), "small amounts stay in the text"
     assert S.big_number("290", "scholarships", page_text) == ("290", "scholarships")
+    about = "The college had more than $91 million in research funding in 2025. Kahlert School of Computing faculty."
+    assert S.named("The college had $91 million in research funding. Kahlert School faculty lead it.", about)
+    assert not S.named("Research funding is strong. Two students won Outstanding Researcher Awards.", about), \
+        "a name from another page (an award) drops the highlight"
     assert S.dated_ranking(f"Ranked 38th by U.S. News in {date.today().year}")
     assert not S.dated_ranking("No. 82 in the world (2010)")
     print("✓ checks drop made-up figures, outside links, undated rankings and comparisons with other schools")
@@ -136,10 +154,16 @@ def main():
     assert "/StructTreeRoot" in catalog and catalog["/Lang"] == "en", "a tagged PDF screen readers can follow"
     page_html = S.page_html(out, date.today())
     assert "About the Price College" in page_html and "Capstone Senior Design" in page_html
-    assert "Written by AI" in page_html and "not an official University of Utah service" in page_html
+    assert ">See the walking robots</a>" in page_html and ">Engineering Scholarships</a>" in page_html
+    assert date.today().strftime("%B %-d, %Y") in page_html, "the date the PDF was made is in the header"
+    cards = page_html[page_html.index('class="cards"'):]
+    assert "updated" not in cards and "published" not in cards, "highlight cards don't stamp the page's date"
+    wordy = [dict(h, text=h["text"] + " The lab also runs outreach for local schools." * 6) for h in out["highlights"]]
+    six = {**out, "highlights": (wordy * 2)[:6]}
+    assert len(PdfReader(io.BytesIO(S.render(six))).pages) == 2, "long cards shrink to keep the highlights on one page"
     no_highlights = S.page_html({**out, "highlights": []}, date.today())
     assert "About the Price College" not in no_highlights
-    print("✓ the PDF renders, accessible, with the AI disclosure; no highlights means no About section")
+    print("✓ the PDF renders, accessible; cards link with their call to action; no highlights means no About section")
 
     # ---- the endpoint ----------------------------------------------------------------------------
     from app import server

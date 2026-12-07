@@ -8,3 +8,8 @@ pypdf==6.20.1
 python-dotenv==1.2.4
 uvicorn==0.54.0
 weasyprint==70.0
+# FastAPI's own dependencies, pinned to the tested versions: opentelemetry-api 1.46.0 made every request a 500
+# (docs/DEPLOY.md, "If something's wrong").
+opentelemetry-api==1.45.1
+pydantic==2.13.5
+starlette==1.7.0

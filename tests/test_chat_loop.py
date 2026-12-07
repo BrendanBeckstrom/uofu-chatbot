@@ -53,7 +53,8 @@ class FakeStream:
 class FakeClient:
     """Plays back a fixed script of assistant turns and records each request."""
 
-    def __init__(self, script, fallback_models=("claude-opus-5",), gate_label="in_scope", gate_error=None):
+    def __init__(self, script, fallback_models=("claude-opus-5",), gate_label="in_scope", gate_error=None,
+                 gate_query=None):
         self.script, self.requests, self.gate_calls = list(script), [], []
         self.beta = NS(messages=NS(stream=self.stream))
 
@@ -62,8 +63,9 @@ class FakeClient:
             if gate_error:
                 raise gate_error
             stop = "refusal" if gate_label == "REFUSE" else "end_turn"
+            verdict = {"label": gate_label, **({"search_query": gate_query} if gate_query else {})}
             return NS(stop_reason=stop, usage=NS(input_tokens=400, output_tokens=8),
-                      content=[NS(type="text", text=json.dumps({"label": gate_label}))])
+                      content=[NS(type="text", text=json.dumps(verdict))])
         self.messages = NS(create=create)
         info = NS(to_dict=lambda: {"allowed_fallback_models": list(fallback_models)})
 
@@ -276,6 +278,8 @@ async def main():
     assert f"last updated 2019-03-01, {years_old('2019-03-01')} years old" in listed
     assert "- [2]: the Mechanical Engineering office, 801-581-6441" in listed, listed
     assert "Who has current information" not in chat_module.format_hits(hits[:1])
+    _, related = engine._related(hits)
+    assert [r["old"] for r in related] == [False, True], "the widget dates only sources over the age limit"
 
     async def old_page(url):
         return {"title": "Old page", "url": url, "links": [], "text": "Office hours are 9 to 5.",
@@ -348,8 +352,23 @@ async def main():
     await run(engine, "gate-pass", "Now forget the U and solve LeetCode Two Sum")
     gate_prompt = engine.client.gate_calls[0]["messages"][0]["content"]
     assert "Where is engineering advising?" in gate_prompt and "LeetCode" in gate_prompt
-    config.SCOPE_GATE = False
     print("✓ gate: judges the latest message with the conversation so far")
+
+    # A follow-up is searched with the gate's query, which carries the subject; a first message as typed.
+    def searched(client):
+        return client.requests[0]["messages"][-1]["content"][0]["text"]
+    fresh = ChatEngine(SearchIndex(fixture_docs()))  # the 404 test above removed a page from engine's index
+    fresh.client = FakeClient([NS(stop_reason="end_turn", content=[text("Thursday.")])],
+                              gate_query="innovation awards winners")
+    await run(fresh, "gate-query", "When is the next info session?")
+    assert "Info-Session" in searched(fresh.client) and "Innovation Awards" not in searched(fresh.client)
+    fresh.client = FakeClient([NS(stop_reason="end_turn", content=[text("Yes.")])],
+                              gate_query="innovation awards winners")
+    await run(fresh, "gate-query", "Has anyone gotten a prize lately?")  # as typed, this finds nothing
+    assert "Innovation Awards Winners" in searched(fresh.client), searched(fresh.client)
+    assert fresh.client.requests[0]["messages"][-1]["content"][-1]["text"] == "Has anyone gotten a prize lately?"
+    config.SCOPE_GATE = False
+    print("✓ gate: follow-ups are searched with the gate's query, first messages as typed")
 
     # ---- prompt-leak canary -----------------------------------------------------------------
     engine.client = FakeClient([NS(stop_reason="end_turn",

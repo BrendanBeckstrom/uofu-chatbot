@@ -105,8 +105,9 @@ with fetch_page.
 it's over {old_years} years old and may be out of date (for salaries, costs, statistics and rankings, that \
 it's too old to rely on), and name who has current information with their email and phone: the office listed \
 with the results for that page.
-- Leave that note out when your sources are recent, and when the question is about a past event. A news \
-story is a fine record of what happened then; give its date.
+- Leave that note out when your sources are recent, and when the question is about a past event, since a \
+news story is a fine record of what happened then. Otherwise don't say when a page was published or \
+updated: give a date only when it matters, like a deadline, an event or a source that's out of date.
 - When pages disagree (one says applications are closed, another gives the next opening date), go with \
 the more recently updated page and link it.
 - Handbooks, degree plans and other PDFs come in editions, and search can list an older edition first. \
@@ -626,6 +627,8 @@ class ChatEngine:
         related = [{"title": h["title"], "url": h["url"],
                     "updated": (h.get("date") if h.get("type") == "post" else h.get("updated")) or ""}
                    for h in unique[:3]]
+        for item in related:
+            item["old"] = is_old(item["updated"])
         return unique, related
 
     async def _answer(self, sess: Session, question: str, hold: dict):
@@ -633,7 +636,7 @@ class ChatEngine:
         started = time.time()
         query = question
         if sess.last_question and (len(tokenize(question)) < 5 or FOLLOW_UP_RE.search(question)):
-            query = f"{question} {sess.last_question}"  # follow-ups borrow context
+            query = f"{question} {sess.last_question}"  # follow-ups borrow context if the gate gives no query
 
         if not self.client:
             unique, related = self._related(await self.search(query))
@@ -673,43 +676,41 @@ class ChatEngine:
             yield {"event": "done"}
             return
 
-        # The scope gate runs alongside the search, so it adds little wait.
-        gate_task = (asyncio.create_task(scope.classify(self.client, question, sess.transcript))
-                     if config.SCOPE_GATE else None)
-        try:
-            hits = await self.search(query)
-            unique, related = self._related(hits)
-            for h in hits:
-                sess.titles.setdefault(h["url"], h["title"])
-            label, topic, gate_cost = None, None, 0.0
-            if gate_task:
-                try:
-                    verdict = await gate_task
-                except anthropic.BadRequestError:  # only re-raised for an empty credit balance
-                    self.ai_issue, self._health_checked = "no_credits", time.time()
-                    async for event in self._offline_answer(unique, related, reason=(
-                            "**AI answers are paused** (the API account has no credits yet).")):
-                        yield event
-                    return
-                label, topic = verdict["label"], verdict.get("topic")
-                if verdict.get("usage"):
-                    gate_cost = guard.spend.record(verdict["usage"], config.SCOPE_GATE_MODEL)
-                decline = scope.decline_for(label)
-                if decline:
-                    async for event in self._stream_text(decline):
-                        yield event
-                    sess.transcript += [("user", question), ("assistant", decline)]
-                    sess.turns += 1
-                    logged = "[crisis message, not stored]" if label == "crisis" else question
-                    rid = log_usage(logged, {"gate": label, "topic": topic}, time.time() - started, gate_cost, sess,
-                                    answer=decline)
-                    yield {"event": "usage", "seconds": round(time.time() - started, 2), "gate": label,
-                           "calls": 0, "cost_usd": round(gate_cost, 6), "question_id": rid}
-                    yield {"event": "done"}
-                    return
-        finally:
-            if gate_task and not gate_task.done():
-                gate_task.cancel()
+        # The search waits for the gate because, on a follow-up, the gate's query carries the conversation's
+        # subject ("what are professors working on?" after a chat about AI). A first message is searched as typed.
+        label, topic, gate_cost = None, None, 0.0
+        if config.SCOPE_GATE:
+            try:
+                verdict = await scope.classify(self.client, question, sess.transcript)
+            except anthropic.BadRequestError:  # only re-raised for an empty credit balance
+                self.ai_issue, self._health_checked = "no_credits", time.time()
+                unique, related = self._related(await self.search(query))
+                async for event in self._offline_answer(unique, related, reason=(
+                        "**AI answers are paused** (the API account has no credits yet).")):
+                    yield event
+                return
+            label, topic = verdict["label"], verdict.get("topic")
+            if verdict.get("usage"):
+                gate_cost = guard.spend.record(verdict["usage"], config.SCOPE_GATE_MODEL)
+            decline = scope.decline_for(label)
+            if decline:
+                async for event in self._stream_text(decline):
+                    yield event
+                sess.transcript += [("user", question), ("assistant", decline)]
+                sess.turns += 1
+                logged = "[crisis message, not stored]" if label == "crisis" else question
+                rid = log_usage(logged, {"gate": label, "topic": topic}, time.time() - started, gate_cost, sess,
+                                answer=decline)
+                yield {"event": "usage", "seconds": round(time.time() - started, 2), "gate": label,
+                       "calls": 0, "cost_usd": round(gate_cost, 6), "question_id": rid}
+                yield {"event": "done"}
+                return
+            if sess.transcript and verdict.get("search_query"):
+                query = verdict["search_query"]
+        hits = await self.search(query)
+        unique, related = self._related(hits)
+        for h in hits:
+            sess.titles.setdefault(h["url"], h["title"])
 
         turn_start = len(sess.messages)
         about = ([{"type": "text", "text": f"<about_user>They said they're {AUDIENCES[sess.audience]}.</about_user>"}]
@@ -897,6 +898,7 @@ class ChatEngine:
             doc = self.index.lookup(item["url"]) if self.index else None
             if doc:
                 item["updated"] = ((doc.get("date") if doc["type"] == "post" else doc.get("modified")) or "")[:10]
+            item["old"] = is_old(item.get("updated", ""))  # the widget dates only these
         return {"event": "sources", "kind": "cited" if cited else "related", "items": items}
 
     async def _offline_answer(self, hits: list[dict], related: list[dict], reason: str | None = None):

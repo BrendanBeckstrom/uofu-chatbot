@@ -81,6 +81,14 @@ https://console.cloud.google.com/run/detail/us-central1/price-assistant/logs?pro
 `gcloud run services logs read price-assistant --region us-central1`. To roll back, choose an earlier
 revision under "Revisions" in the same console page and send it all traffic.
 
+- Every deploy installs packages fresh, so a new release of something FastAPI depends on can break the
+  server even when the code didn't change. In December 2026, opentelemetry-api 1.46.0 made every request
+  a 500 (`get_logger() takes 1 positional argument`). `requirements.txt` pins it, pydantic and starlette to
+  the versions the tests ran with; to update them, install the new versions locally and run the tests first.
+- After a rollback, traffic stays on the revision you chose, and later deploys don't take it. Once a new
+  deploy checks out, send it the traffic:
+  `gcloud run services update-traffic price-assistant --to-latest --region us-central1`.
+
 ## The beta password
 
 Testers open https://uofuchatbot.web.app, enter the shared password on the login page, and get a browser

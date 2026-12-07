@@ -636,7 +636,7 @@ textarea::placeholder { color: var(--muted); }
   function renderSources(view, sources) {
     view.sources.hidden = false;
     view.sources.innerHTML = `<div class="src-label">${sources.kind === "cited" ? "Sources" : "Related pages"}</div>
-      <div class="src-list">${sources.items.map((s) => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.url)}${s.updated ? ` (updated ${esc(s.updated)})` : ""}"><span class="p-ico">${ICON.page}</span><span>${esc(s.title)}</span>${s.updated ? `<em class="src-date">${esc(shortDate(s.updated))}</em>` : ""}</a>`).join("")}</div>`;
+      <div class="src-list">${sources.items.map((s) => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.url)}${s.old && s.updated ? ` (last updated ${esc(s.updated)}; may be out of date)` : ""}"><span class="p-ico">${ICON.page}</span><span>${esc(s.title)}</span>${s.old && s.updated ? `<em class="src-date">${esc(shortDate(s.updated))}</em>` : ""}</a>`).join("")}</div>`;
   }
 
   function shortDate(iso) {
