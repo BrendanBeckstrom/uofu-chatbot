@@ -77,6 +77,16 @@ All in `web/widget.js`:
 - **Welcome message:** `renderWelcome()`
 - **Example questions** for future and current students: `SUGGESTIONS`
 - **Contact tab links:** `CONTACTS`, plus `renderContact()` for the college office and support cards
+- **Chat window size:** 470px wide. It opens as tall as the welcome screen needs (`fitWelcome()`, at most
+  700px), so there's no empty space under the example questions; the beta note, the chosen audience and the
+  fonts change that height. Visitors drag the top-left corner, left edge or top edge to resize it, down to
+  `MIN_W` × `MIN_H`, and double-click the corner for full size and back. The size lasts for the browser tab,
+  like the conversation. A short screen caps it at the window's height.
+- **Icon:** `ICON.mark` (mountains and stars) in the header, the launcher and beside answers. The example
+  questions keep the sparkle (`ICON.spark`). Don't build it from the Block U: the University's logo guide
+  (brand.utah.edu) rules out derivatives.
+- **Header button tooltips:** the `data-tip` attributes in the header markup; the download button's come from
+  `updateSave()`.
 - **The beta's login page** is a separate file, `web/login.html`, and the "Starting up" screen is `web/wake.js`
 - **Colors and fonts:** the CSS variables at the top of `CSS` (`--red`, `--head`, …). Follow the University's
   [web guidelines](https://brand.utah.edu/digital/web-guidelines/):

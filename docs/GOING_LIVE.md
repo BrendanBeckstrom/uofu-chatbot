@@ -241,9 +241,12 @@ Grouped by who can answer them.
   accommodations?
 - Who hears about pages the bot finds outdated or conflicting? The site content audit lists them.
 - Should it cover Admissions, Financial Aid or the Registrar? Today those are read live, not indexed.
-- Who approves the name, the "unofficial, experimental" disclaimer and the use of University branding? Who
-  reads the thumbs up and down? The login page still carries the disclaimer; the chat-summary PDF, which has
-  the college logo, no longer does (removed December 2026 for the beta).
+- Who approves the name ("Price AI"), its icon, the "unofficial, experimental" disclaimer and the use of
+  University branding? Who reads the thumbs up and down? The login page still carries the disclaimer; the
+  chat-summary PDF, which has the college logo, no longer does (removed December 2026 for the beta).
+- Does the public widget need a notice? Its footer ("AI can make mistakes; check the linked pages. Please don't
+  share personal info like your uNID or grades.") was removed in December 2026. Only the beta's welcome
+  message still asks people not to include personal information, and it shows only when a password is required.
 
 **Pilot and launch**
 - One page, ambassadors only, or a fixed time window? What counts as success, and who signs off?
