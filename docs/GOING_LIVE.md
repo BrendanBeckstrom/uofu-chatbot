@@ -242,7 +242,8 @@ Grouped by who can answer them.
 - Who hears about pages the bot finds outdated or conflicting? The site content audit lists them.
 - Should it cover Admissions, Financial Aid or the Registrar? Today those are read live, not indexed.
 - Who approves the name, the "unofficial, experimental" disclaimer and the use of University branding? Who
-  reads the thumbs up and down?
+  reads the thumbs up and down? The login page still carries the disclaimer; the chat-summary PDF, which has
+  the college logo, no longer does (removed December 2026 for the beta).
 
 **Pilot and launch**
 - One page, ambassadors only, or a fixed time window? What counts as success, and who signs off?

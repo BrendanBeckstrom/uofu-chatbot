@@ -2219,6 +2219,41 @@
     "as_of": "2026-11-04"
   },
   {
+    "id": "ai-research-followup",
+    "category": "research",
+    "audience": "prospective",
+    "setup_turns": [
+      "Im interested in AI. What does the U offer for learning AI early?",
+      "oh thats interesting, what are some tradeoffs for that and the CS degree?",
+      "Cool, i heard the U is a reasearch school, what research opporutnities are there for AI related stuff",
+      "What about UROP i think is what its called?"
+    ],
+    "question": "What are professors working on? can you give an example project?",
+    "expect_urls": [
+      "cs.utah.edu/testing-ai-reliability",
+      "cs.utah.edu/researchers-explore-the-future-of-human-robot",
+      "cs.utah.edu/utah-researchers-explore-ais-growing-role",
+      "cs.utah.edu/tokyos-mori-art-museum",
+      "price.utah.edu/2026/09/01/u-researchers-join-nsf-center"
+    ],
+    "must_include": [
+      [
+        "AI",
+        "artificial intelligence",
+        "robot"
+      ]
+    ],
+    "reference": "One recent example is Kahlert School of Computing assistant professor Kenneth Marino's work on AI reliability. Two of his studies were accepted to EMNLP 2026: KNOWS, a benchmark for whether AI agents can finish real-world tasks and produce usable work, and DeReLab, on whether language models revise their conclusions when new evidence emerges. See [Testing AI Reliability at the University of Utah](https://www.cs.utah.edu/testing-ai-reliability-at-the-university-of-utah/).",
+    "evidence": [
+      "https://www.cs.utah.edu/testing-ai-reliability-at-the-university-of-utah/ (news post, 2026-11-18): \"two new studies by Kenneth Marino, assistant professor in the Kahlert School of Computing, both of which have been accepted to the EMNLP 2026 conference\"; \"KNOWS, focuses on whether AI agents can successfully complete complex, real-world tasks and produce usable work products. The second project, DeReLab, explores whether language models can revise their conclusions when new evidence emerges.\"",
+      "https://www.cs.utah.edu/researchers-explore-the-future-of-human-robot-partnerships/ (2026-11-03): \"Utah's team is led by Daniel Brown and includes Kahlert School of Computing faculty Tucker Hermans, Jason Wiese, and Kenneth Marino\"",
+      "https://www.cs.utah.edu/utah-researchers-explore-ais-growing-role-in-mental-health/ (2026-12-03): \"Sameer Patil and Shandian Zhe, faculty members in the Kahlert School of Computing, are helping tackle those questions by leading two newly funded interdisciplinary research projects.\""
+    ],
+    "as_of": "2026-12-07",
+    "seen_in": "maintainer chat 2026-12-07, turn 6",
+    "notes": "The chat is about the Kahlert School's AI degree, so any of the listed computing AI research stories passes and an AI example from another department doesn't. Before the scope gate wrote the search query, turn 6 was searched as typed (no AI or CS words) and the answer gave the December 2025 ECE bionic-hand story, which matched only on the word \"give\"."
+  },
+  {
     "id": "medical-devices-major",
     "category": "recruiting",
     "audience": "prospective",

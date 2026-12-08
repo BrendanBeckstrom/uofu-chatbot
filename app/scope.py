@@ -72,13 +72,20 @@ Also give the topic of the latest message, for usage statistics: admissions (app
 scholarships, costs), programs_courses (majors, minors, courses, requirements), degree_planning (schedules, \
 4-year plans, how long a degree takes), advising_support (advising, tutoring, wellbeing, accommodations), \
 research, events, careers (jobs, internships, co-ops), campus_life (clubs, housing, buildings, getting \
-around), people_contacts (who someone is, how to reach an office), or other."""
+around), people_contacts (who someone is, how to reach an office), or other.
+
+Last, write search_query: a few words to search the college websites with for the latest message, \
+standing on its own. Fill in what it refers to from earlier turns (the department, program or subject \
+being discussed) and leave out filler. For example, after a conversation about mechanical engineering, \
+"is there a 5 year plan?" becomes "mechanical engineering 5-year plan". If it needs no search, such as \
+thanks, repeat the message."""
 
 GATE_SCHEMA = {
     "type": "object",
     "properties": {"label": {"type": "string", "enum": list(LABELS)},
-                   "topic": {"type": "string", "enum": list(TOPICS)}},
-    "required": ["label", "topic"],
+                   "topic": {"type": "string", "enum": list(TOPICS)},
+                   "search_query": {"type": "string"}},
+    "required": ["label", "topic", "search_query"],
     "additionalProperties": False,
 }
 
@@ -89,14 +96,15 @@ def _clip(text: str, n: int = 300) -> str:
 
 
 async def classify(client: anthropic.AsyncAnthropic, message: str, recent: list[tuple[str, str]]) -> dict:
-    """Returns {"label": ..., "usage": {...}}. Fails open: errors and unknown labels return in_scope."""
+    """Returns {"label", "topic", "search_query", "usage"}. Fails open: errors and unknown labels return
+    in_scope with no search_query, and the caller searches the message itself."""
     context = "\n".join(f"{role}: {_clip(text)}" for role, text in recent[-6:]) or "(none)"
     prompt = (f"<recent_conversation>\n{context}\n</recent_conversation>\n\n"
               f"<latest_message>\n{message}\n</latest_message>")
     try:
         resp = await client.messages.create(
             model=config.SCOPE_GATE_MODEL,
-            max_tokens=64,
+            max_tokens=160,  # cut-off JSON would lose the label, and the gate would fail open
             system=GATE_SYSTEM,
             thinking={"type": "disabled"},
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": GATE_SCHEMA}},
@@ -119,10 +127,11 @@ async def classify(client: anthropic.AsyncAnthropic, message: str, recent: list[
         parsed = json.loads(text)
         label = str(parsed.get("label", "")).strip().lower()  # enum case isn't guaranteed
         topic = str(parsed.get("topic", "")).strip().lower()
+        query = _clip(str(parsed.get("search_query") or ""), 200).rstrip("…")
     except (json.JSONDecodeError, AttributeError):
-        label = topic = ""
+        label = topic = query = ""
     return {"label": label if label in LABELS else "in_scope", "topic": topic if topic in TOPICS else None,
-            "usage": usage}
+            "search_query": query or None, "usage": usage}
 
 
 def decline_for(label: str) -> str | None:
