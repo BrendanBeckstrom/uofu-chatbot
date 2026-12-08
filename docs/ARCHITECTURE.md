@@ -199,10 +199,10 @@ minutes.
 
 ## Chat summary PDF (`app/summary.py`, `POST /api/summary`)
 
-Once a chat has an answer, a download icon appears in the widget's header ("Save chat summary (PDF)"), with a
-status line under the header while the PDF is made. The visitor gets a branded take-home
-page: an AI summary of their chat on top, then "About the Price College", highlights picked for what they
-talked about.
+The widget's header has a download icon ("Download PDF summary"). It's greyed out, with the reason in its
+tooltip, until the chat has an answer, and a status line shows under the header while the PDF is made. The
+visitor gets a branded take-home page: an AI summary of their chat on top, then "About the Price College",
+highlights picked for what they talked about.
 
 1. **The chat comes from the server**, not the browser: the session's own question-and-answer pairs. A
    transcript sent by the browser could be edited to make a U-branded PDF say anything. Only the browser that
@@ -376,8 +376,8 @@ cap spending. The numbers are settings in `app/config.py`. Some are sized for th
   records.
 - A message the scope gate labels `crisis` is never stored. One it misses, or that arrives while the gate
   is failing, is logged like any other question.
-- The widget asks people not to share personal information. The bot can't see student records and is told
-  not to repeat identifiers back.
+- In the beta, the widget's welcome message says conversations are saved and asks people not to include
+  personal information. The bot can't see student records and is told not to repeat identifiers back.
 
 The tests for all of this are in `tests/test_guard.py` and `tests/test_chat_loop.py`. The red-team questions in
 `evals/questions.json` cover:

@@ -43,7 +43,7 @@
   const P = "https://www.price.utah.edu";
   const CONTACTS = [
     { title: "Future students", items: [
-      ["Talk with an engineering adviser", `${P}/future/request-information/info-sessions`, "Info sessions on majors, admissions and registration"],
+      ["Schedule an info session", `${P}/future/request-information/info-sessions`, "Meet engineering staff about choosing a major, admissions and registration"],
       ["Request information", `${P}/future/request-information`, "Get information sent to you"],
       ["Book a tour", `${P}/tours`, "See the engineering buildings in person"],
       ["Ask an Ambassador", `${P}/ambassadors`, "A current engineering student's perspective"],
@@ -57,9 +57,9 @@
   // ---------------------------------------------------------------- icons
   const ICON = {
     spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5c.4 0 .7.3.8.7l.9 3.6a6 6 0 0 0 4.4 4.4l3.6.9a.8.8 0 0 1 0 1.6l-3.6.9a6 6 0 0 0-4.4 4.4l-.9 3.6a.8.8 0 0 1-1.6 0l-.9-3.6a6 6 0 0 0-4.4-4.4l-3.6-.9a.8.8 0 0 1 0-1.6l3.6-.9a6 6 0 0 0 4.4-4.4l.9-3.6c.1-.4.4-.7.8-.7Z"/><path fill="currentColor" opacity=".7" d="M19 1.5c.2 0 .4.1.4.3l.3 1.1c.2.6.6 1 1.2 1.2l1.1.3a.4.4 0 0 1 0 .8l-1.1.3c-.6.2-1 .6-1.2 1.2l-.3 1.1a.4.4 0 0 1-.8 0l-.3-1.1c-.2-.6-.6-1-1.2-1.2l-1.1-.3a.4.4 0 0 1 0-.8l1.1-.3c.6-.2 1-.6 1.2-1.2l.3-1.1c0-.2.2-.3.4-.3Z"/></svg>',
+    mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21.5 8.4 8.6l3.7 5.5 3.4-4.4L23 21.5ZM17.8 .7Q18.54 3.66 21.5 4.4Q18.54 5.14 17.8 8.1Q17.06 5.14 14.1 4.4Q17.06 3.66 17.8 .7ZM6.6 2Q6.96 3.44 8.4 3.8Q6.96 4.16 6.6 5.6Q6.24 4.16 4.8 3.8Q6.24 3.44 6.6 2Z"/></svg>',  // mountains and stars: the Price AI icon
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    shrink: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    grip: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 6 6 1M1 9.5 9.5 1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.7L4 15.5M4 20v-4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3V10h4Zm2 11h8.3a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.7 10H14l.8-4.3a1.6 1.6 0 0 0-2.9-1.2L9 9.5V21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
@@ -98,7 +98,7 @@ svg { width: 100%; height: 100%; display: block; }
 /* launcher */
 .launcher {
   display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 22px 0 16px;
-  background: var(--red); color: #fff; border-radius: 999px; box-shadow: 0 10px 28px -6px rgba(190,0,0,.55), 0 2px 6px rgba(0,0,0,.15);
+  background: var(--red); color: #fff; border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,.15);
   font-family: var(--label); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
   transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
 }
@@ -124,14 +124,21 @@ svg { width: 100%; height: 100%; display: block; }
 .nudge-x:hover { background: var(--bg); }
 .root[data-open="true"] .nudge { display: none; }
 
-/* panel */
+/* panel: --fit is the welcome screen's height (fitWelcome); --w and --h are set when the visitor drags a .grip */
 .panel {
-  width: 400px; height: min(640px, calc(100vh - 110px)); background: var(--bg);
-  border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
+  position: relative; width: min(var(--w, 470px), calc(100vw - 48px)); height: min(var(--h, var(--fit, 600px)), calc(100vh - 110px));
+  background: var(--bg); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
   display: none; flex-direction: column; transform-origin: bottom right;
 }
 .root[data-open="true"] .panel { display: flex; animation: pop .22s cubic-bezier(.2,.9,.3,1.2) both; }
-.root[data-expanded="true"] .panel { width: min(760px, calc(100vw - 48px)); height: calc(100vh - 110px); }
+.grip { position: absolute; z-index: 2; touch-action: none; }
+.grip-l { left: 0; top: 18px; bottom: 18px; width: 7px; cursor: ew-resize; }
+.grip-t { top: 0; left: 18px; right: 18px; height: 7px; cursor: ns-resize; }
+.grip-c { top: 0; left: 0; width: 18px; height: 18px; padding: 4px; color: #fff; cursor: nwse-resize; border-radius: 16px 0 0 0; }
+.grip-c svg { width: 10px; height: 10px; opacity: .5; }
+.grip-c:hover svg, .grip-c:focus-visible svg, .root.resizing .grip-c svg { opacity: 1; }
+.grip-c:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.root.resizing { user-select: none; -webkit-user-select: none; }
 
 .head {
   background: var(--red); color: #fff; padding: 14px 12px 14px 16px; display: flex; align-items: center; gap: 12px;
@@ -140,18 +147,28 @@ svg { width: 100%; height: 100%; display: block; }
 .mark { width: 38px; height: 38px; border-radius: 10px; background: #fff; color: var(--red); padding: 8px; flex: none; }
 .titles { flex: 1; min-width: 0; }
 .title { font-family: var(--head); font-weight: 600; font-size: 16px; line-height: 1.2; }
-.sub { font-size: 12px; opacity: .9; display: flex; align-items: center; gap: 6px; margin-top: 2px; white-space: nowrap; }
-.sub-txt { overflow: hidden; text-overflow: ellipsis; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
-.dot.off { background: var(--warn); }
-.icon-btn { width: 34px; height: 34px; padding: 8px; border-radius: 8px; color: #fff; opacity: .92; flex: none; }
-.icon-btn:hover { background: rgba(255,255,255,.16); opacity: 1; }
+.icon-btn { position: relative; width: 34px; height: 34px; padding: 8px; border-radius: 8px; color: #fff; flex: none; }
+.icon-btn:hover { background: rgba(255,255,255,.16); }
 .icon-btn + .icon-btn { margin-left: -8px; }
+.icon-btn[aria-disabled="true"] { cursor: default; }
+.icon-btn[aria-disabled="true"]:hover { background: none; }
+.icon-btn[aria-disabled="true"] svg { opacity: .4; }
+
+/* tooltips for the header buttons and the resize grip; title= would take about a second to show */
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; z-index: 3;
+  background: var(--dark); color: #fff; font: 600 12px/1.3 var(--body); letter-spacing: 0; text-transform: none;
+  padding: 6px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translateY(-3px); transition: opacity .12s, transform .12s;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: none; }
+.grip-c[data-tip]::after { top: 22px; right: auto; left: 6px; }
+.root.resizing [data-tip]::after { display: none; }
 
 .banner { background: var(--surface); color: var(--ink); font-size: 12.5px; padding: 8px 16px 8px 12px; border-left: 4px solid var(--warn); border-bottom: 1px solid var(--line); }
 
-.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
-.root[data-expanded="true"] .log { padding: 24px 12%; }
+/* In a wide panel the messages and the input box share a centered 680px column. */
+.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px max(16px, calc((100% - 680px) / 2)) 8px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
 
 /* welcome */
 .welcome { display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease both; }
@@ -169,14 +186,12 @@ svg { width: 100%; height: 100%; display: block; }
 .chip .c-ico { width: 16px; height: 16px; color: var(--red); flex: none; }
 
 .welcome .bubble p + p { margin-top: 6px; }
-.welcome .bubble ul { margin: 2px 0 8px; }
 .welcome .bubble .fine { font-size: 12.5px; color: var(--muted); }
 .aud { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .aud-label { font-size: 13px; color: var(--muted); margin-right: 2px; }
 .seg { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .seg:hover { border-color: var(--red); }
 .seg[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
-.tip { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
 
 /* tabs and contact */
 .tabs { display: flex; gap: 4px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -242,7 +257,7 @@ svg { width: 100%; height: 100%; display: block; }
 .act[aria-pressed="true"] { color: var(--red); background: var(--red-tint); }
 
 /* composer */
-.compose { padding: 10px 12px 6px; background: var(--bg); }
+.compose { padding: 10px max(12px, calc((100% - 680px) / 2)) 12px; background: var(--bg); }
 .box { display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 14px; transition: border-color .15s, box-shadow .15s; }
 .box:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px rgba(190,0,0,.12); }
 textarea {
@@ -253,8 +268,6 @@ textarea::placeholder { color: var(--muted); }
 .send { width: 36px; height: 36px; border-radius: 10px; background: var(--red); color: #fff; padding: 8px; flex: none; transition: background .15s, opacity .15s; }
 .send:hover { background: var(--red-dark); }
 .send:disabled { opacity: .35; cursor: default; }
-.foot { font-size: 11px; color: var(--muted); text-align: center; padding: 4px 16px 10px; background: var(--bg); }
-.save-btn:disabled { opacity: .5; cursor: default; }
 .save-btn[aria-busy="true"] svg { animation: bob 1s ease-in-out infinite; }
 .save-status { background: var(--surface); color: var(--ink); font-size: 12.5px; padding: 7px 16px; border-bottom: 1px solid var(--line); text-align: center; }
 
@@ -270,9 +283,8 @@ textarea::placeholder { color: var(--muted); }
   .root { right: 16px; bottom: 16px; }
   .root[data-open="true"] { inset: 0; right: 0; bottom: 0; gap: 0; }
   .root[data-open="true"] .launcher { display: none; }
-  .panel, .root[data-expanded="true"] .panel { width: 100vw; height: 100dvh; border-radius: 0; }
-  .root[data-expanded="true"] .log { padding: 18px 16px 8px; }
-  .expand-btn { display: none; }
+  .panel { width: 100vw; height: 100dvh; border-radius: 0; }
+  .grip { display: none; }
   .launcher { height: 50px; }
 }
 `;
@@ -317,7 +329,7 @@ textarea::placeholder { color: var(--muted); }
   }
 
   // ---------------------------------------------------------------- state
-  let state = { sessionId: null, messages: [], open: false, expanded: false, nudged: false, audience: null };
+  let state = { sessionId: null, messages: [], open: false, size: null, nudged: false, audience: null };
   try { Object.assign(state, JSON.parse(sessionStorage.getItem(STORE_KEY) || "{}")); } catch (_) {}
   const save = () => {
     try { sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, messages: state.messages.slice(-40) })); } catch (_) {}
@@ -389,18 +401,19 @@ textarea::placeholder { color: var(--muted); }
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `
 <style>${CSS}</style>
-<div class="root" data-open="false" data-expanded="false">
-  <section class="panel" role="dialog" aria-label="Price Engineering Assistant chat">
+<div class="root" data-open="false">
+  <section class="panel" role="dialog" aria-label="Price AI chat">
+    <div class="grip grip-l" data-edge="l" aria-hidden="true"></div>
+    <div class="grip grip-t" data-edge="t" aria-hidden="true"></div>
+    <button class="grip grip-c" type="button" data-tip="Drag to resize" aria-label="Resize chat: arrow keys change the size, Enter toggles full size">${ICON.grip}</button>
     <header class="head">
-      <div class="mark">${ICON.spark}</div>
+      <div class="mark">${ICON.mark}</div>
       <div class="titles">
-        <div class="title">Price Assistant</div>
-        <div class="sub"><span class="dot"></span><span class="sub-txt">Answers from college sites</span></div>
+        <div class="title">Price AI</div>
       </div>
-      <button class="icon-btn save-btn" title="Save chat summary (PDF)" aria-label="Save a summary of this chat as a PDF" hidden>${ICON.download}</button>
-      <button class="icon-btn new-btn" title="New conversation" aria-label="Start a new conversation">${ICON.refresh}</button>
-      <button class="icon-btn expand-btn" title="Expand" aria-label="Expand chat">${ICON.expand}</button>
-      <button class="icon-btn close-btn" title="Close" aria-label="Close chat">${ICON.close}</button>
+      <button class="icon-btn save-btn" data-tip="Download PDF summary" aria-label="Download PDF summary">${ICON.download}</button>
+      <button class="icon-btn new-btn" data-tip="Reset" aria-label="Reset the conversation">${ICON.refresh}</button>
+      <button class="icon-btn close-btn" data-tip="Close" aria-label="Close chat">${ICON.close}</button>
     </header>
     <nav class="tabs" role="tablist" aria-label="Assistant sections">
       <button class="tab" role="tab" id="tab-chat" aria-selected="true" aria-controls="view-chat" data-tab="chat">Chat</button>
@@ -416,15 +429,14 @@ textarea::placeholder { color: var(--muted); }
         <button class="send" type="submit" aria-label="Send" disabled>${ICON.send}</button>
       </div>
     </form>
-    <div class="foot">AI can make mistakes; check the linked pages. Please don't share personal info like your uNID or grades.</div>
   </section>
   <div class="nudge" role="status" hidden>
     <b>Questions about Price Engineering?</b>
     Ask me about majors, admissions, research or student resources.
     <button class="nudge-x" aria-label="Dismiss">${ICON.close}</button>
   </div>
-  <button class="launcher" aria-expanded="false" aria-label="Open the Price Engineering Assistant">
-    <span class="ico">${ICON.spark}</span><span class="x">${ICON.close}</span><span class="txt">Ask Price</span>
+  <button class="launcher" aria-expanded="false" aria-label="Open Price AI">
+    <span class="ico">${ICON.mark}</span><span class="x">${ICON.close}</span><span class="txt">Ask Price</span>
   </button>
 </div>`;
   document.body.appendChild(host);
@@ -436,24 +448,48 @@ textarea::placeholder { color: var(--muted); }
     state.open = open; save();
     root.dataset.open = String(open);
     launcher.setAttribute("aria-expanded", String(open));
-    launcher.setAttribute("aria-label", open ? "Close the assistant" : "Open the Price Engineering Assistant");
+    launcher.setAttribute("aria-label", open ? "Close Price AI" : "Open Price AI");
     if (open) {
       $(".nudge").hidden = true; state.nudged = true; save();
       checkStatus();
+      fitWelcome();
       setTimeout(() => input.focus(), 50);
       scrollDown();
     } else {
       launcher.focus();
     }
   }
-  function setExpanded(exp) {
-    state.expanded = exp; save();
-    root.dataset.expanded = String(exp);
-    const b = $(".expand-btn");
-    b.innerHTML = exp ? ICON.shrink : ICON.expand;
-    b.setAttribute("aria-label", exp ? "Shrink chat" : "Expand chat");
-    b.title = exp ? "Shrink" : "Expand";
+
+  // The panel is pinned to the bottom right, so it grows from its left edge, top edge and top-left corner.
+  const MIN_W = 470, MIN_H = 560;
+  function applySize() {
+    for (const k of ["w", "h"]) {
+      if (state.size) root.style.setProperty(`--${k}`, `${state.size[k]}px`);
+      else root.style.removeProperty(`--${k}`);
+    }
   }
+  function resizeTo(w, h) {
+    state.size = {
+      w: Math.round(Math.max(MIN_W, Math.min(w, innerWidth - 48))),
+      h: Math.round(Math.max(MIN_H, Math.min(h, innerHeight - 110))),
+    };
+    applySize();
+  }
+  function toggleFull() {  // full size, or back to the default from full size
+    const p = $(".panel");
+    if (p.offsetWidth >= innerWidth - 49 && p.offsetHeight >= innerHeight - 111) state.size = null;
+    else resizeTo(innerWidth, innerHeight);
+    applySize(); save();
+  }
+  // Until the visitor resizes it, the panel is as tall as the welcome screen needs, so it opens without empty space.
+  // It's measured because the beta note, the chosen audience and the fonts all change that height.
+  function fitWelcome() {
+    const w = log.querySelector(".welcome"), p = $(".panel");
+    if (!w || log.hidden || !p.offsetHeight) return;
+    const h = p.offsetHeight - log.clientHeight + w.offsetHeight + 26;  // 26: the log's top and bottom padding
+    root.style.setProperty("--fit", `${Math.min(Math.max(h, MIN_H), 700)}px`);
+  }
+  if (document.fonts) document.fonts.addEventListener("loadingdone", fitWelcome);
 
   let statusChecked = false;
   let betaNote = false;
@@ -466,20 +502,17 @@ textarea::placeholder { color: var(--muted); }
       betaNote = !!s.login_required;
       shadow.querySelectorAll(".beta-note").forEach((n) => (n.hidden = !betaNote));
       if (aiEnabled && (s.ai_issue === "no_credits" || s.ai_issue === "daily_budget")) {
-        $(".dot").classList.add("off");
-        $(".sub-txt").textContent = "Search only: AI paused";
         const b = $(".banner");
         b.hidden = false;
         b.textContent = s.ai_issue === "daily_budget"
           ? "AI answers are paused for the rest of today (daily usage limit). You'll see site-search results until then."
           : "AI answers are paused until the API account has credits. You'll see site-search results for now.";
       } else if (!aiEnabled) {
-        $(".dot").classList.add("off");
-        $(".sub-txt").textContent = "Demo mode: search only";
         const b = $(".banner");
         b.hidden = false;
         b.textContent = "AI is off until an API key is added. You'll see the raw site-search results for now.";
       }
+      fitWelcome();
     } catch (_) {
       statusChecked = false;
     }
@@ -492,15 +525,8 @@ textarea::placeholder { color: var(--muted); }
     const w = document.createElement("div");
     w.className = "welcome";
     w.innerHTML = `
-      <div class="msg bot"><div class="avatar">${ICON.spark}</div><div class="bot-col"><div class="bubble">
-        <p><strong>Hi! I'm the Price Assistant.</strong> Skip digging through the college's websites. Just ask, and I'll find it and link the pages I used.</p>
-        <ul>
-          <li><strong>Plan courses</strong> from your major's 4-year plan</li>
-          <li><strong>Find</strong> admissions steps, deadlines, scholarships</li>
-          <li><strong>See what's on</strong> in the college this week</li>
-          <li><strong>Reach</strong> the right advisor or office</li>
-        </ul>
-        <p class="fine">I can't see your records or do homework, and I don't replace your advisor.</p>
+      <div class="msg bot"><div class="avatar">${ICON.mark}</div><div class="bot-col"><div class="bubble">
+        <p><strong>Hi! I'm Price AI.</strong> Skip digging through the college's websites. Just ask, and I'll find it and link the pages I used.</p>
         <p class="fine beta-note"${betaNote ? "" : " hidden"}>Beta: conversations are saved to improve the assistant. Please don't include personal information.</p>
       </div></div></div>
       <div class="aud" role="group" aria-label="Which describes you?">
@@ -508,20 +534,21 @@ textarea::placeholder { color: var(--muted); }
         <button class="seg" type="button" data-aud="prospective">Future student</button>
         <button class="seg" type="button" data-aud="current">Current student</button>
       </div>
-      <div class="chips"></div>
-      <p class="tip">Tip: mention your major or year, like "I'm starting computer science this fall. What would my first semester look like?"</p>`;
+      <div class="chips"></div>`;
     const chips = w.querySelector(".chips");
     const paint = () => {
       const list = SUGGESTIONS[state.audience] || MIXED;
       chips.innerHTML = list.map((q) => `<button class="chip" type="button"><span class="c-ico">${ICON.spark}</span>${esc(q)}</button>`).join("");
       chips.querySelectorAll(".chip").forEach((c, i) => c.addEventListener("click", () => ask(list[i])));
       w.querySelectorAll(".seg").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.aud === state.audience)));
+      if (w.isConnected) fitWelcome();
     };
     w.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
       state.audience = state.audience === b.dataset.aud ? null : b.dataset.aud; save(); paint();
     }));
     paint();
     log.appendChild(w);
+    fitWelcome();
   }
 
   function renderContact() {
@@ -566,7 +593,7 @@ textarea::placeholder { color: var(--muted); }
   function renderBot(msg) {
     const el = document.createElement("div");
     el.className = "msg bot";
-    el.innerHTML = `<div class="avatar">${ICON.spark}</div>
+    el.innerHTML = `<div class="avatar">${ICON.mark}</div>
       <div class="bot-col">
         <div class="steps" hidden></div>
         <div class="bubble" hidden></div>
@@ -671,11 +698,18 @@ textarea::placeholder { color: var(--muted); }
 
   // A take-home PDF of the chat: an AI summary, then highlights about the college (POST /api/summary).
   let statusTimer = 0;
+  // The download button stays visible but greyed out, with the reason in its tooltip.
+  function saveBlocker() {
+    if (!state.sessionId || !state.messages.some((m) => m.role === "bot" && m.text && !m.error)) {
+      return "Nothing to download yet. Ask a question first.";
+    }
+    return busy ? "Available when the answer finishes" : "";
+  }
   function updateSave() {
-    const answered = state.messages.some((m) => m.role === "bot" && m.text && !m.error);
-    const btn = $(".save-btn");
-    btn.hidden = !(state.sessionId && answered);
-    btn.disabled = busy || saving;
+    const btn = $(".save-btn"), why = saveBlocker();
+    btn.dataset.tip = saving ? "Making your PDF summary…" : why || "Download PDF summary";
+    btn.setAttribute("aria-label", btn.dataset.tip);
+    btn.setAttribute("aria-disabled", String(!!why || saving));
     btn.setAttribute("aria-busy", String(saving));
   }
 
@@ -687,7 +721,9 @@ textarea::placeholder { color: var(--muted); }
   }
 
   async function saveSummary() {
-    if (busy || saving || !state.sessionId) return;
+    if (saving) return;
+    const why = saveBlocker();
+    if (why) { saveStatus(why, 4000); return; }  // touch screens have no hover to show the tooltip
     saving = true; updateSave();
     saveStatus("Making your chat summary (PDF)…");
     try {
@@ -838,7 +874,30 @@ textarea::placeholder { color: var(--muted); }
   // ---------------------------------------------------------------- events
   launcher.addEventListener("click", () => setOpen(!state.open));
   $(".close-btn").addEventListener("click", () => setOpen(false));
-  $(".expand-btn").addEventListener("click", () => setExpanded(!state.expanded));
+  shadow.querySelectorAll(".grip").forEach((g) => g.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const p = $(".panel"), w = p.offsetWidth, h = p.offsetHeight, x0 = e.clientX, y0 = e.clientY;
+    const wide = g.dataset.edge !== "t", tall = g.dataset.edge !== "l";
+    const move = (ev) => resizeTo(wide ? w + x0 - ev.clientX : w, tall ? h + y0 - ev.clientY : h);
+    g.setPointerCapture(e.pointerId);
+    root.classList.add("resizing");
+    g.addEventListener("pointermove", move);
+    g.addEventListener("lostpointercapture", () => {
+      g.removeEventListener("pointermove", move);
+      root.classList.remove("resizing"); save();
+    }, { once: true });
+  }));
+  const grip = $(".grip-c");
+  grip.addEventListener("dblclick", toggleFull);
+  grip.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[e.key];
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleFull(); return; }
+    if (!step) return;
+    e.preventDefault();
+    const p = $(".panel");
+    resizeTo(p.offsetWidth + step[0], p.offsetHeight + step[1]); save();
+  });
   $(".new-btn").addEventListener("click", () => {
     if (busy) return;
     if (state.sessionId) {
@@ -870,7 +929,7 @@ textarea::placeholder { color: var(--muted); }
 
   // ---------------------------------------------------------------- boot
   renderAll();
-  setExpanded(!!state.expanded);
+  applySize();
   if (state.open || (script && script.dataset.open === "true")) setOpen(true);
   else if (!state.nudged) setTimeout(() => { if (!state.open) $(".nudge").hidden = false; }, 2500);
 
