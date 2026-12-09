@@ -9,6 +9,7 @@ for the password). It isn't on the college website yet; [docs/GOING_LIVE.md](doc
 that takes.
 
 **Latest reports:**
+- [Campus sites the assistant reads, December 2026](docs/reports/campus-sites-2026-12-09.pdf): the University sites beyond the college's own, for review
 - [Beta evaluation, October 2026](docs/reports/beta-evaluation-2026-10-21.pdf)
 - [Site content audit, October 2026](audit/results/2026-10-21/site-content-audit-2026-10-21.pdf)
 - [all reports](docs/reports/)
