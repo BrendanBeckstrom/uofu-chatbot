@@ -368,7 +368,7 @@ def run_regrade(folder: Path):
         checks = grade(c, r["answer"], r["cited"], None, source_text(transcript) if transcript is not None else None)
         if "events" in r["checks"]:
             checks["events"] = r["checks"]["events"]
-        if "grounded" in r["checks"] and "grounded" not in checks:  # older runs saved no transcript
+        if "grounded" in r["checks"] and "grounded" not in checks and c.get("grounded_numbers"):  # no saved transcript
             checks["grounded"] = r["checks"]["grounded"]
         if all(checks.values()) != r["pass"]:
             flipped.append(f"{r['id']} (rep {r['rep']}): {'pass' if all(checks.values()) else 'fail'}")

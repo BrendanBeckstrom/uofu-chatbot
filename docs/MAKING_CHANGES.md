@@ -178,8 +178,8 @@ In `app/documents.py`:
 - `MIN_YEAR` is the oldest year kept.
 
 Then run `.venv/bin/python -m app.sync documents`. Its log shows how many were selected and updated. If
-you change how PDF text is extracted (`app/extract.py`), raise `EXTRACTOR_VERSION` so saved files are
-re-read.
+you change how PDF text is extracted (`app/extract.py`), raise `EXTRACTOR_VERSION` and run
+`.venv/bin/python -m app.sync documents --offline`: it re-reads the saved files without asking any site.
 `tests/test_documents.py` has examples of what should and shouldn't be picked; add one for your change.
 
 ### Add a single page from a campus office
@@ -190,6 +190,23 @@ add its URL to `CAMPUS_PAGES` in `app/documents.py` instead of adding the whole 
 `.venv/bin/python -m app.sync documents` and the answer eval. Don't list the pages in `SYSTEM_TEMPLATE` or the
 `search_site` description; search finds them (see ARCHITECTURE.md, "Campus pages"). Don't use `--no-render` with `documents`: it skips the CS handbook, and the sync
 then removes the saved handbook pages.
+
+### Add or remove a campus site
+
+Whole sites, or sections of them, from campus offices, labs and centers are listed in `SITES` in
+`app/campus.py` (ARCHITECTURE.md, "Campus sites"). Check the site's `robots.txt` first: if it turns away AI
+crawlers, ask its owners before adding it. Give the site's own name, from its home page, and `paths` when only
+some sections matter (the URL path prefixes to keep). Then run `.venv/bin/python -m app.sync campus --site
+<host>` and the retrieval eval, plus the answer eval's cases on the same topic (`--only <id>`), since a broad page
+can outrank the college's own. Removing a site from `SITES`, or narrowing its `paths`, takes effect at the next
+`campus` run; `campus --offline` applies it from the saved pages without asking the site again.
+
+### Add a subject to the class schedule
+
+Add its code, as the schedule writes it ("ME EN", with the space), to `SUBJECTS` in `app/schedule.py`, then run
+`.venv/bin/python -m app.sync schedule`. It reads the subject's class lists and the details of its courses, 10
+seconds apart (ARCHITECTURE.md, "Class schedule"). Run the retrieval eval afterwards: a large subject adds many
+documents to search.
 
 ### Add another department or college website
 
@@ -251,6 +268,8 @@ because that list replaces all of them.
 ```bash
 .venv/bin/python -m app.sync update      # pages and news edited since the last check
 .venv/bin/python -m app.sync documents   # handbooks, plans, flowcharts
+.venv/bin/python -m app.sync schedule    # class lists for every listed term (8–9 minutes)
+.venv/bin/python -m app.sync campus      # campus office, lab and center sites: only what changed
 .venv/bin/python -m app.sync status      # what was checked when, and any errors
 ```
 
@@ -265,6 +284,8 @@ it takes a while (the site build alone is about 15–25 minutes).
 ```bash
 .venv/bin/python -m app.sync build       # every page and news post of the 8 sites
 .venv/bin/python -m app.sync documents   # handbooks, plans, flowcharts, the CS handbook, campus pages
+.venv/bin/python -m app.sync schedule    # the class schedule: about 3¼ hours the first time
+.venv/bin/python -m app.sync campus      # campus sites: about 4¼ hours the first time
 .venv/bin/python -m app.sync status      # check: page and post counts per site, and any errors
 .venv/bin/python -m evals.run retrieval  # check: search finds the expected pages (free)
 ```
@@ -273,7 +294,8 @@ it takes a while (the site build alone is about 15–25 minutes).
 - **A site that fails** shows its error in `status`. Rebuild just that one with `build --site <key>`, for
   example `--site mse`.
 - **Without the network:** if `data/raw/` is still there, `build --offline` rebuilds `docs.json` from the
-  saved responses. Use it after changing how text is extracted.
+  saved responses, and `documents`, `schedule` and `campus` take `--offline` too. Use them after changing
+  how text is extracted or documents are built.
 - **To ship the new index to the hosted beta,** deploy the server (next recipe).
 
 ### Put a change on the hosted beta

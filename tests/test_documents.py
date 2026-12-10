@@ -13,7 +13,7 @@ import pypdf
 
 from app import documents
 from app.documents import _family, _year, pretty_title, select_pdfs
-from app.extract import _label_plan_years, join_pages, split_pages
+from app.extract import _label_plan_years, join_pages, pdf_pages, split_pages
 from app.wp import PoliteClient
 
 C = "https://www.civil.utah.edu/wp-content/uploads"
@@ -66,6 +66,23 @@ def main():
     assert out[out.index("[Sophomore year (13 credits)]") + 1] == grid[4], "CS 2100 opens sophomore year"
     assert _label_plan_years(grid[:3]) == grid[:3], "unchecked totals: leave the text alone"
     print("✓ degree plans: each year's rows are found from its credit total")
+
+    class Page:  # pypdf's layout mode returns "" for some pages with rotated text, like the Bursar's tuition tables
+        def extract_text(self, extraction_mode="plain"):
+            return "" if extraction_mode == "layout" else "Credit Hours 12 Total Tuition & Fees 4,702.20"
+
+    class Reader:
+        metadata, pages = None, [Page()]
+
+        def __init__(self, _):
+            pass
+
+    real, pypdf.PdfReader = pypdf.PdfReader, Reader
+    try:
+        assert "4,702.20" in pdf_pages(b"")[1][0], "an empty layout read falls back to plain text"
+    finally:
+        pypdf.PdfReader = real
+    print("✓ a page layout mode can't read is read as plain text")
 
     assert pretty_title(f"{CS}/2026/10/CS-Plan-4year.pdf") == "CS Plan 4 year"
     pages = ["first page", "", "third page"]

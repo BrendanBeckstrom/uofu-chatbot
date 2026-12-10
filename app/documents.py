@@ -50,6 +50,24 @@ CAMPUS_PAGES = {
     _BURSAR_PDFS + "FreshSophNRes/FreshSophTuitionFeeNRes.pdf": "Undergraduate Tuition and Fees: Freshman and Sophomore, Non-Resident (Bursar)",
     _BURSAR_PDFS + "JrSrRes/JrSrTuitionFeeRes.pdf": "Undergraduate Tuition and Fees: Junior and Senior, Resident (Bursar)",
     _BURSAR_PDFS + "JrSrNRes/JrSrTuitionFeeNRes.pdf": "Undergraduate Tuition and Fees: Junior and Senior, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "FreshSophRes/FreshSophTuitionFeeWUE.pdf": "Undergraduate Tuition and Fees: Freshman and Sophomore, WUE (Bursar)",
+    _BURSAR_PDFS + "JrSrRes/JrSrTuitionFeeWUE.pdf": "Undergraduate Tuition and Fees: Junior and Senior, WUE (Bursar)",
+    _BURSAR_PDFS + "Graduate/GeneralGraduateFeeRes.pdf": "Graduate Tuition and Fees: General, Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/GeneralGraduateFeeNRes.pdf": "Graduate Tuition and Fees: General, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/ThesisFeeRes.pdf": "Graduate Tuition and Fees: Thesis Hours Only, Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/ThesisFeeNRes.pdf": "Graduate Tuition and Fees: Thesis Hours Only, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/EngineeringGraduateFeeRes.pdf": "Graduate Tuition and Fees: Engineering Graduate Courses, Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/EngineeringGraduateFeeNRes.pdf":
+        "Graduate Tuition and Fees: Engineering Graduate Courses, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/MSECEGraduateFeeRes.pdf":
+        "Graduate Tuition and Fees: MS in Electrical and Computer Engineering (MSECE) Online, Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/MSECEGraduateFeeNRes.pdf":
+        "Graduate Tuition and Fees: MS in Electrical and Computer Engineering (MSECE) Online, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/EAEngFeeRes.pdf":
+        "Graduate Tuition and Fees: Entertainment Arts and Engineering Master Games Studio, Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/EAEngFeeNRes.pdf":
+        "Graduate Tuition and Fees: Entertainment Arts and Engineering Master Games Studio, Non-Resident (Bursar)",
+    _BURSAR_PDFS + "Graduate/MSD.pdf": "Graduate Tuition and Fees: Master of Software Development (Bursar)",
     "https://firstgen.utah.edu/": None,
     "https://robotics.coe.utah.edu/academics/undergraduate/minor/": None,
 }
@@ -280,6 +298,12 @@ class DocumentSync:
             "program": info.get("program"), "year": info.get("year"),
         }
         return True
+
+    def reextract_saved(self) -> int:
+        """Re-read the saved PDF files with the current extractor, with no requests. Returns how many changed."""
+        n = sum(self._reextract(url, old) for url, old in self.state.items())
+        write_atomic(STATE_PATH, self.state)
+        return n
 
     async def sync(self, include_handbook: bool = True) -> tuple[int, int]:
         """Returns (changed, removed)."""

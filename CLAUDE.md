@@ -16,10 +16,12 @@ Where to read:
 
 ```bash
 .venv/bin/uvicorn app.server:app --reload --port 8000   # run locally (single process only)
-.venv/bin/python -m app.sync build | update | reconcile | documents | status
-.venv/bin/python -m tests.test_chat_loop                 # these six are free and offline; run before every PR
+.venv/bin/python -m app.sync build | update | reconcile | documents | schedule | campus | status
+.venv/bin/python -m tests.test_chat_loop                 # these eight are free and offline; run before every PR
 .venv/bin/python -m tests.test_documents
 .venv/bin/python -m tests.test_sync
+.venv/bin/python -m tests.test_schedule
+.venv/bin/python -m tests.test_campus
 .venv/bin/python -m tests.test_guard
 .venv/bin/python -m tests.test_analytics
 .venv/bin/python -m tests.test_summary                    # the chat-summary PDF; needs Pango (brew install pango)

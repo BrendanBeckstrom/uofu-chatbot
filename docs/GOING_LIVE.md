@@ -110,7 +110,8 @@ stale and need re-checking each semester:
 - each department's office contact (`SITES` in `app/config.py`, checked 2026-11-11)
 - the college office's contact, in `SYSTEM_TEMPLATE` (`app/chat.py`) and the widget's Contact tab
 - crisis resources, in `CRISIS` (`app/scope.py`, checked 2026-10-14) and the widget's Contact tab
-- the campus office pages (`CAMPUS_PAGES` in `app/documents.py`)
+- the campus office pages (`CAMPUS_PAGES` in `app/documents.py`) and the list of campus sites (`SITES` in
+  `app/campus.py`): sites move (telerobotics.utah.edu now redirects to mmrobotics.mech.utah.edu) or close
 - the eval answers, each dated by its `as_of` field (`evals/questions.json`)
 
 ## The college website (checked November 11, 2026)
@@ -240,7 +241,15 @@ Grouped by who can answer them.
 - Which topics must always go to a person: admissions decisions, financial aid, Title IX, disability
   accommodations?
 - Who hears about pages the bot finds outdated or conflicting? The site content audit lists them.
-- Should it cover Admissions, Financial Aid or the Registrar? Today those are read live, not indexed.
+- Since December 2026 the index includes campus office, lab and center sites the college's pages link to
+  (`SITES` in `app/campus.py`), among them Admissions, Financial Aid and the Registrar. Are those offices OK with
+  that, and do any want questions sent to them rather than answered from their pages?
+
+**Class schedule** (whoever runs class-schedule.app.utah.edu, possibly the Registrar)
+- Its `robots.txt` asks AI bots to stay away ("Ask AI training and scraping bots kindly to leave us alone") and
+  blocks about 20 by name, though not ours. Since December 2026 the bot indexes the engineering-related
+  subjects anyway, a decision the maintainer made pending this confirmation (ARCHITECTURE.md, "Class
+  schedule"). Is that OK for a University tool? Is there a data feed we should use instead?
 - Who approves the name ("Price AI"), its icon, the "unofficial, experimental" disclaimer and the use of
   University branding? Who reads the thumbs up and down? The login page still carries the disclaimer; the
   chat-summary PDF, which has the college logo, no longer does (removed December 2026 for the beta).
