@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 import anthropic
 
-from . import config, guard, records, scope
+from . import campus, config, guard, records, scope
 from .events import format_events, search_events, today
 from .index import SearchIndex, as_of, is_old, tokenize, years_old
 from .extract import split_pages
@@ -356,6 +356,8 @@ def office_for(site_or_url: str) -> str:
     """Who has current information about a page: its department's office, or the college office."""
     if site_or_url in config.SITES:
         return config.SITES[site_or_url]["office"]
+    if campus.office(site_or_url):
+        return campus.office(site_or_url)
     host = (urlparse(site_or_url).hostname or "").removeprefix("www.")
     for site in config.SITES.values():
         if (urlparse(site["base"]).hostname or "").removeprefix("www.") == host:
@@ -404,6 +406,8 @@ def format_hits(hits: list[dict]) -> str:
             kind = f"PDF on {host}" + dated("file dated", h.get("updated", ""))
         elif h.get("type") == "handbook":
             kind = f"handbook page on {host}"
+        elif h.get("type") == "course":
+            kind = "University class schedule"
         else:
             kind = f"page on {host}" + dated("last updated", h.get("updated", ""))
         body = h.get("text") or "(no excerpt; use fetch_page to read it)"

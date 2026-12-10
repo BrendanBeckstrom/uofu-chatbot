@@ -13,8 +13,10 @@ The assistant has three parts:
 
 1. **A local copy of the college's websites.** `app/sync.py` copies every published page and news post from
    price.utah.edu and the seven department sites through their public WordPress API. `app/documents.py` adds
-   the departments' handbooks, 4-year plans and flowcharts (PDFs) and the CS handbook website. Everything
-   lands in `data/docs.json`, and `app/index.py` builds a keyword search index from it.
+   the departments' handbooks, 4-year plans and flowcharts (PDFs) and the CS handbook website, and
+   `app/schedule.py` the University class schedule for the subjects engineering students take, and
+   `app/campus.py` the campus office, lab and center sites the college's pages link to. Everything lands in
+   `data/docs.json`, and `app/index.py` builds a keyword search index from it.
 2. **An answer loop.** For each question, `app/chat.py` searches that index, then lets Claude (Haiku 5.5)
    answer. Claude can search again, read any utah.edu page or PDF live, and check the college events
    calendar. The answer streams back with links to the pages used.
@@ -107,7 +109,9 @@ schedule" questions.
 - **The CS handbook** is its own website (handbook.cs.utah.edu). The newest year of each program's handbook
   is crawled from its site map.
 - **Reading PDFs** (`app/extract.py`):
-  - `pypdf` runs in layout mode, so a semester grid stays as "fall course | spring course" on one line.
+  - `pypdf` runs in layout mode, so a semester grid stays as "fall course | spring course" on one line. A
+    page that layout mode returns empty is read in plain mode instead: the Bursar's tuition tables, replaced
+    on December 1, 2026 with rotated column headings, came back empty and dropped out of the index until then.
   - Each page is stored with a `[Page N]` marker. A PDF is indexed page by page, so search results say
     which page matched, and `fetch_page` returns a few pages at a time instead of a whole 40-page handbook.
     Claude can ask for specific pages (`pages: "9-11"`) or for the pages about a topic
@@ -117,7 +121,8 @@ schedule" questions.
     by row to find where each year really starts, then writes a `[Freshman year (28 credits)]` heading
     above it. Without this, the model put sophomore courses in freshman year.
   - The original PDFs are kept in `data/raw/documents/`. When `EXTRACTOR_VERSION` goes up, saved files are
-    re-read offline instead of downloaded again.
+    re-read offline instead of downloaded again; `python -m app.sync documents --offline` does only that, with
+    no requests at all.
   - Scanned-image PDFs have no text and can't be read.
 - **Keeping them current:** each file's `ETag`/`Last-Modified` is saved. The weekly refresh asks "has this
   changed?", which costs one tiny request for an unchanged file. Run it by hand with
@@ -135,6 +140,13 @@ because those sites mostly cover the rest of the university and would crowd engi
   PDFs `pdf`, so search treats them like any other page or PDF.
 - A title of `None` uses the page's own `<title>`, minus " - The University of Utah". The Bursar's fee PDFs get
   a title in the list, because their file names (`FreshSophTuitionFeeRes.pdf`) don't say what they are.
+- **Tuition:** 17 of the Bursar's 2026-27 rate tables, one per audience an engineering student falls in:
+  freshman/sophomore and junior/senior (resident, non-resident, WUE), graduate (general, thesis hours only,
+  engineering graduate courses), the online MS in ECE, Entertainment Arts and Engineering's master's, and the
+  Master of Software Development. The rest of the Bursar's list (business, law, health programs) is left out.
+  They share a notes page with both engineering charges ($71.21 a credit for undergraduate courses, $101.70 for
+  graduate ones); search shows that page once ("Search"). The `tuition` eval cases check them; update the
+  figures each July, when the Bursar posts the new year's tables.
 - **No dates for HTML pages.** These servers send no `Last-Modified`, or one that is just the time of the
   request, which would make every page look edited today. Search results show no date for them. PDFs keep the
   file date.
@@ -147,20 +159,118 @@ because those sites mostly cover the rest of the university and would crowd engi
   expected-to-pass rate fell from 86–89% to 78–82% in the Oct 29 answer evals. Search ranks them first for
   their own questions without the hint.
 
+### Campus sites (`SITES` in `app/campus.py`)
+
+Whole sites, or sections of them, that the college's pages send students to: offices such as the Registrar,
+Admissions, Financial Aid and Housing, and the labs and centers on engineering addresses. "Campus pages" above
+is for single pages; this is for sites.
+
+- **How they were chosen (December 2026):** the college's saved pages link to 431 other utah.edu sites. The 260
+  linked at least three times were measured (robots.txt, WordPress or not, size), their home pages read once,
+  and agents classified each one from that and from how the college's pages link to it: index it whole, only
+  some sections (`paths`), or skip it. Skipped: the health system, staff administration, news sites, dead sites,
+  and any site whose robots.txt blocks us or turns away AI crawlers.
+- **robots.txt first.** A site is skipped, with a log line, if robots.txt disallows our user agent or turns away
+  the AI crawlers in `AI_AGENTS` (ClaudeBot, anthropic-ai, Claude-Web, GPTBot). Add such a site only after asking
+  its owners. The class schedule is the one site read despite such a request ("Class schedule").
+- **Three ways to read a site.** WordPress sites through their API (pages only, not news posts; page-builder pages
+  get their rendered HTML read, as in the site sync, unless the address turns out to be a PDF). Otherwise, or
+  when the API lists none of the site's `paths` (a multisite subsite, custom post types), the URLs in its sitemap
+  (following a sitemap index one level). Otherwise by following links from the home page, or from each listed
+  path, menus included. At most `MAX_PAGES` (600) a site, with a log line when it stops early. Files (PDFs,
+  images, documents) are skipped, and so is any address with a query string: on these sites `?tags=`, `?page=`,
+  `?trumbaEmbed=` and `?do=edit` are blog filters, calendar pop-ups and wiki edit links, and in the first crawl
+  they took up most of six sites' 600 pages. WordPress's own `?page_id=12` is kept. Pages with under `MIN_CHARS`
+  (200) characters of text aren't indexed.
+- **Past academic years are skipped:** an address naming a year that has ended (`cost-of-attendance-2024-2025`,
+  `terms_2020_21`, award recipients for 2006-2007) is an archive whose figures read as current. That dropped
+  156 pages, 138 of them Financial Aid's, whose old cost-of-attendance pages ranked above the current one.
+  Current-year pages (`law-2026-2027.php`) stay until July 1 after the year ends.
+- **A moved site** (its first path redirects to another utah.edu host) is read at the new address, with a log
+  line asking to update its `SITES` key. When only some sections moved, give each host its own entry, as for
+  `hr.utah.edu` (payroll) and `jobs.utah.edu` (student jobs).
+- **Re-reads fetch only what changed.** A WordPress list costs a few requests; a sitemap page is fetched again
+  only when its `<lastmod>` changes; other pages are asked "has it changed?" (ETag and Last-Modified). Pages that
+  disappear drop out. Once `python -m app.sync campus` has run, the background sync repeats it weekly.
+- **The first read**, on December 9, 2026, took 4¼ hours for 150 sites. After the fixes it led to (three sites
+  dropped for dead or empty pages, two split where only some sections moved), 149 sites have 9,560 saved pages
+  (63 MB) and 5,578 in the index, more than the college's own 4,683 and about 24 of the index's 41 million
+  characters. With them the local server uses about 480 MB of memory, after the two fixes in
+  "Search" (989 MB before; the hosted server has 1 GB).
+- **Politeness:** 10 seconds between requests to a host, as everywhere. Sites that share a server (the labs under
+  mech.utah.edu, say) are read one after another, and at most 8 servers at a time.
+- **Documents:** type `page`, `site` the `SITES` key, keys starting `campus-site:`. They're built from the saved
+  pages by the current rules, so narrowing a site's `paths` takes effect with `campus --offline`, no re-read.
+  A page with the same text as another on its site (`/x/` and `/x/index.php`) is indexed once, at the shorter
+  address. A page's date is WordPress's edit
+  date, the sitemap's `<lastmod>`, or the page's own `article:modified_time`, else none. When one is old, the bot
+  names the site itself as who to ask, like "the Office of the Registrar (registrar.utah.edu)".
+- **Ranked below the college's own pages** by `CAMPUS_WEIGHT` (0.5, "Search"), and not named in the prompt, both
+  for the reasons in "Campus pages".
+
+### Class schedule (`app/schedule.py`)
+
+Which courses run in which term, with their sections, instructors and meeting times, from the University's
+class schedule (class-schedule.app.utah.edu). With each course's description and prerequisites, it answers
+"is CS 3500 offered in the spring?" and "what's my first CS class about?".
+
+- **What's read:** the subjects in `SUBJECTS`: the engineering subjects, plus math, physics, chemistry, biology
+  and writing, which appear in the departments' 4-year plans. For every term the schedule's `sitemap.xml`
+  lists (main campus only), one class list per subject, then one detail page per course.
+- **Documents:** one per course, titled like "CS 1400 Introduction to Computer Programming": units, enrollment
+  requirement and description, then each term's sections, newest term first. And one per subject and term
+  ("CS classes offered in Spring 2027", with the subject's name in the text) listing its courses. Both have the type `course` and
+  the site `schedule`, and no date, so they never get the old-source note; the text says when each term was
+  read.
+- **Left out:** seat counts and wait lists, which change daily (the course text points to the live schedule),
+  and the Asia Campus lists. Each section's Canvas syllabus link is saved in `data/raw/schedule.json` but not
+  indexed.
+- **Refreshing:** `python -m app.sync schedule` re-reads every class list (about 50 requests, 8–9 minutes) and
+  only the course details that are new or older than `DESCRIPTION_DAYS` (90). A term that leaves the sitemap
+  drops out with its courses. Once it has run, the background sync repeats it weekly with the documents
+  (`RECONCILE_DAYS`). `--offline` rebuilds the documents from the saved file. The first read, on December 9,
+  2026, took 3¼ hours (1,178 requests): 1,126 courses, 1,060 of them with a description, in 1,177 documents.
+- **robots.txt:** the schedule's opens with "Ask AI training and scraping bots kindly to leave us alone" and
+  blocks about 20 AI crawlers by name. Our user agent isn't one of them, and the rules for everyone else allow
+  the pages we read, with a 2-second crawl delay (we keep 10). The maintainer decided in December 2026 to read
+  it, pending confirmation from its owners (GOING_LIVE.md, "Questions for university offices").
+- **Not named in the prompt or the `search_site` description**, for the reason in "Campus pages".
+
 ### Search (`app/index.py`)
 
 The index is a BM25 keyword index over ~1,400-character chunks:
 
+- **Repeated text is shown once.** A result whose text is identical to one already returned is skipped, so the
+  notes page all 17 tuition tables share takes one slot of six, not four.
+- **Ligatures:** PDFs often set "ff", "fi" and "fl" as one character ("diﬀerential"); `tokenize` turns them
+  back into plain letters, or "differential" would never match.
+- **Memory:** each word's list of (chunk, count) pairs is two `array`s, 8 bytes a pair; as Python tuples the
+  3.4 million pairs took about 350 MB. And `docs.json` is written as ASCII (`write_atomic` in `app/store.py`):
+  a single emoji made Python hold the whole 46 MB file as 4 bytes a character while reading it. Together they
+  took the server from 989 to about 480 MB with the campus sites. Watch this when adding sources: the hosted
+  server has 1 GB (`--memory` in `deploy/deploy.sh`).
+
 - A match in a page's title or URL counts extra.
 - News posts are weighted a little below evergreen pages.
+- Campus office and lab pages score half as much (`CAMPUS_WEIGHT`, 0.5). With the 6,000 campus pages read in
+  December 2026, 0.8 let Financial Aid's scholarship pages push the college's scholarships page out of the first
+  search for three questions; at 0.5 the retrieval eval went from 62 to 67 of 82 (65 before the campus sites).
+  Questions only a campus office answers (OPT, housing, the academic calendar) still get its pages, since no
+  college page competes.
+- Class schedule entries score 0.8 as much (`COURSE_WEIGHT`): without it, the term list "CH EN classes offered in
+  Spring 2027" outranked the 4-year plan for "what do chemical engineering students take in the spring of
+  sophomore year?".
+- A course the question names by code ("CS 2420", "me en 2010", "cs2420") gets its schedule entry's score
+  doubled (`NAMED_COURSE`). Without it, the CS course-list PDFs, which mention every course, ranked above it.
 - Anything older than `OLD_AFTER_YEARS` (2, in `app/config.py`) scores three quarters as much, so a newer
   page on the same topic comes first. Age means a post's publication date, or a page's or PDF's last update.
   This moved the retrieval eval from 60 to 61 of 77 on Nov 11, 2026.
 - URLs in `NOT_INDEXED` (`app/config.py`) are left out entirely: two national salary news posts from 2013
   and 2017 that read like current U figures.
-- At most 2 results come from the same folder, so a dozen near-empty sibling pages can't crowd out the
-  overview page.
+- At most 2 pages come from the same folder, so a dozen near-empty sibling pages can't crowd out the
+  overview page. Class schedule entries, which all share one folder per term, aren't limited.
 - `ALIASES` expands shorthand like "ECE" or "dorm".
+- A course code typed without a space ("cs1400") is split to match the schedule's "CS 1400".
 
 The server rebuilds the index when `data/docs.json` changes on disk.
 
@@ -404,6 +514,8 @@ Everything in `data/` is generated and git-ignored. It's safe to delete; rebuild
 | `data/raw/<site>/` | raw API responses and rendered HTML for thin pages | sync |
 | `data/raw/documents.json` | extracted text and cache headers for each document | `app/documents.py` |
 | `data/raw/documents/` | the original PDF files, for offline re-extraction | `app/documents.py` |
+| `data/raw/schedule.json` | each term's class lists and each course's details | `app/schedule.py` |
+| `data/raw/campus/<host>.json` | each campus site's pages: text, dates and cache headers | `app/campus.py` |
 | `data/usage.jsonl` | one question record per answer, decline or error (locally; Firestore when hosted) | chat |
 | `data/feedback.jsonl` | thumbs up/down, linked to the question record (locally; Firestore when hosted) | server |
 | `data/spend.json` | today's spend, so a restart doesn't reset the daily cap (Firestore when hosted) | guard |

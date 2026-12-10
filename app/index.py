@@ -2,11 +2,13 @@
 
 import math
 import re
+from array import array
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from urllib.parse import urlparse
 
 from . import config
+from .campus import KEY as CAMPUS_KEY
 from .extract import chunk_text, split_pages
 
 STOPWORDS = set("""
@@ -21,14 +23,20 @@ ALIASES = {
     "ece": "electrical computer", "bme": "biomedical", "chpe": "chemical", "che": "chemical",
     "cvee": "civil environmental", "mse": "materials", "mech": "mechanical", "cs": "computing computer science",
     "soc": "computing", "kahlert": "computing", "grad": "graduate", "undergrad": "undergraduate",
-    "phd": "doctoral graduate", "ms": "master graduate", "ta": "teaching assistant",
+    "phd": "doctoral graduate", "ms": "master graduate", "master": "graduate", "masters": "graduate", "ta": "teaching assistant",
     "advisor": "advising", "advisors": "advising", "advising": "advisor", "majors": "degree program",
     "major": "degree program", "apply": "admission", "applying": "admission",
     "scholarship": "scholarships financial", "tuition": "cost financial", "cost": "tuition", "costs": "tuition", "ambassador": "ambassadors",
+    "extra": "additional", "class": "course", "classes": "courses",
     "housing": "living learning floor", "dorm": "housing living learning floor", "dorms": "housing living learning floor",
 }
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+# PDFs often set "ff", "fi" and "fl" as one character, so "diﬀerential" never matched "differential"
+LIGATURES = str.maketrans({"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl",
+                           "\ufb05": "st", "\ufb06": "st"})
+COURSE_RE = re.compile(r"\b([a-z]{2,5})(\d{4})\b")  # "cs1400" -> "cs 1400", the way the schedule writes it
+CODE_RE = re.compile(r"(?=\b([a-z]{2,5}(?: [a-z]{2})? \d{4})\b)")  # "cs 2420", "me en 2010" (overlapping)
 
 
 def _stem(tok: str) -> str:
@@ -60,7 +68,7 @@ def is_old(day: str, today: date | None = None) -> bool:
 
 
 def tokenize(text: str, expand: bool = False) -> list[str]:
-    toks = TOKEN_RE.findall(text.lower())
+    toks = TOKEN_RE.findall(COURSE_RE.sub(r"\1 \2", text.translate(LIGATURES).lower()))
     if expand:
         toks = toks + [w for t in toks if t in ALIASES for w in ALIASES[t].split()]
     return [_stem(t) for t in toks if t not in STOPWORDS and len(t) > 1]
@@ -72,6 +80,11 @@ class SearchIndex:
     NEWS_WEIGHT = 0.8       # prefer evergreen pages over news posts
     DOC_WEIGHT = 0.8        # PDFs and handbook pages: strong for planning questions, below pages for general ones
     OLD_WEIGHT = 0.75       # anything past config.OLD_AFTER_YEARS, so a newer page on the same topic comes first
+    CAMPUS_WEIGHT = 0.5     # campus office and lab sites (app/campus.py), so the college's own page comes first;
+                            # at 0.8, financialaid.utah.edu's scholarship pages outranked price.utah.edu/scholarships
+    COURSE_WEIGHT = 0.8     # class schedule entries (app/schedule.py): a subject's term list matched "what classes
+                            # do sophomores take in spring" better than the 4-year plan did
+    NAMED_COURSE = 2.0      # the schedule entry of a course the question names by code, like "CS 2420"
     PER_FOLDER = 2          # max pages from one parent folder, so a set of sibling stubs (".../aerospace",
                             # ".../energy-systems", each just "Affiliated Faculty: TBA") can't crowd out the overview
 
@@ -83,8 +96,10 @@ class SearchIndex:
         self.built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.excluded: set[str] = set()  # URLs found to be gone since the last rebuild
         self.chunks: list[tuple[str, str]] = []  # (doc key, text)
-        self.postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
-        self.lengths: list[int] = []
+        # term -> (chunk numbers, counts). Arrays take 8 bytes a pair where tuples took ~100: with the campus sites
+        # the tuples alone needed about 350 MB of the hosted server's 1 GB.
+        self.postings: dict[str, tuple[array, array]] = {}
+        self.lengths = array("I")
         self.doc_terms: dict[str, set[str]] = {}
         for key, d in self.docs.items():
             self.doc_terms[key] = set(tokenize(" ".join([
@@ -96,8 +111,15 @@ class SearchIndex:
                 toks = tokenize(piece) + title_toks
                 self.lengths.append(len(toks))
                 for term, tf in Counter(toks).items():
-                    self.postings[term].append((idx, tf))
+                    ids, tfs = self.postings.get(term) or self.postings.setdefault(term, (array("I"), array("I")))
+                    ids.append(idx)
+                    tfs.append(tf)
         self.avg_len = sum(self.lengths) / max(len(self.lengths), 1)
+        self.course_codes = {}  # "cs 2420" -> the key of its class schedule entry
+        for key, d in self.docs.items():
+            m = re.match(r"([A-Z]{2,5}(?: [A-Z]{2})? \d{4})\b", d["title"]) if d["type"] == "course" else None
+            if m:
+                self.course_codes[m[1].lower()] = key
 
     @staticmethod
     def _pieces(d: dict) -> list[str]:
@@ -116,6 +138,7 @@ class SearchIndex:
         terms = set(tokenize(query, expand=True))
         if not terms:
             return []
+        named = {self.course_codes.get(c) for c in CODE_RE.findall(COURSE_RE.sub(r"\1 \2", query.lower()))}
         n = len(self.chunks)
         scores: dict[int, float] = defaultdict(float)
         idfs = {}
@@ -123,8 +146,9 @@ class SearchIndex:
             posting = self.postings.get(term)
             if not posting:
                 continue
-            idf = idfs[term] = math.log(1 + (n - len(posting) + 0.5) / (len(posting) + 0.5))
-            for idx, tf in posting:
+            df = len(posting[0])
+            idf = idfs[term] = math.log(1 + (n - df + 0.5) / (df + 0.5))
+            for idx, tf in zip(*posting):
                 norm = tf + self.K1 * (1 - self.B + self.B * self.lengths[idx] / self.avg_len)
                 scores[idx] += idf * tf * (self.K1 + 1) / norm
 
@@ -136,17 +160,25 @@ class SearchIndex:
                 score *= self.NEWS_WEIGHT
             elif kind in ("pdf", "handbook"):
                 score *= self.DOC_WEIGHT
+            elif kind == "course":
+                score *= self.COURSE_WEIGHT
             if key in self.old:
                 score *= self.OLD_WEIGHT
+            if key.startswith(CAMPUS_KEY):
+                score *= self.CAMPUS_WEIGHT
+            if key in named:
+                score *= self.NAMED_COURSE
             score += self.TITLE_BONUS * sum(idf for t, idf in idfs.items() if t in self.doc_terms[key])
             ranked.append((score, idx))
         ranked.sort(reverse=True)
 
-        results, per, folders = [], Counter(), Counter()
+        results, per, folders, seen = [], Counter(), Counter(), set()
         for score, idx in ranked:
             key, text = self.chunks[idx]
             doc = self.docs[key]
             if per[key] >= per_doc or doc["url"].rstrip("/") in self.excluded:
+                continue
+            if text in seen:  # the same text in another file, like the notes page all four tuition PDFs share
                 continue
             if not per[key] and doc["type"] == "page":
                 u = urlparse(doc["url"].rstrip("/"))
@@ -155,6 +187,7 @@ class SearchIndex:
                     continue
                 folders[folder] += 1
             per[key] += 1
+            seen.add(text)
             results.append({
                 "title": doc["title"], "url": doc["url"], "type": doc["type"], "site": doc["site"],
                 "date": (doc.get("date") or "")[:10], "updated": (doc.get("modified") or "")[:10],

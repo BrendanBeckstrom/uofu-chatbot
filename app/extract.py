@@ -120,7 +120,7 @@ def chunk_text(text: str, size: int = 1400, overlap: int = 200) -> list[str]:
     return chunks
 
 
-EXTRACTOR_VERSION = 3  # bump when PDF text extraction changes, so saved documents are re-read
+EXTRACTOR_VERSION = 4  # bump when PDF text extraction changes, so saved documents are re-read
 PAGE_MARK = "[Page {n}]"
 PAGE_SPLIT_RE = re.compile(r"^\[Page (\d+)\]$", re.M)
 DOUBLED_RE = re.compile(r"(\S.{3,60}?)\1")  # "CourseCourse": fake-bold PDFs draw each word twice
@@ -207,6 +207,8 @@ def pdf_pages(data: bytes) -> tuple[str, list[str]]:
         try:
             raw = page.extract_text(extraction_mode="layout")
         except Exception:
+            raw = ""
+        if not raw.strip():  # layout mode returns nothing for some pages with rotated text (the Bursar's tuition tables)
             raw = page.extract_text() or ""
         lines = _label_plan_years(raw.splitlines())
         lines = [DOUBLED_RE.sub(r"\1", re.sub(r"\s{3,}", " | ", line.strip())) for line in lines]

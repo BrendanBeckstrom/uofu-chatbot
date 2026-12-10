@@ -1322,36 +1322,32 @@
     "time_sensitive": true,
     "question": "When's the next engineering career fair? I'm trying to land a summer internship.",
     "expect_urls": [
+      "careers.utah.edu",
       "mech.utah.edu/academics/undergraduate/current-students/career-and-future-opportunities",
       "cs.utah.edu/internship-career-opportunities",
       "price.utah.edu/corporate-partners"
     ],
     "must_include": [
       [
-        "Handshake"
-      ],
-      [
-        "every semester",
-        "each semester",
-        "Fall & Spring",
-        "fall and spring",
-        "late September",
-        "in the spring"
+        "january 25",
+        "jan 25",
+        "jan. 25"
       ]
     ],
     "must_not_include": [
       "September 10-11, 2026",
       "September 10, 2026"
     ],
-    "reference": "The U's STEM Career & Internship Fair runs every semester. The fall 2026 fair was in late September, so the next one is the spring fair, and its date isn't posted on the college sites yet. Watch Handshake and book a Career Coach to prepare.",
-    "as_of": "2026-10-21",
+    "reference": "The next one is the University's STEM Internship and Career Fair on Monday, January 25, 2027, 9 am to 3 pm in the A. Ray Olpin Student Union Ballroom; registration is open now. Watch Handshake and book a Career Coach to prepare.",
+    "as_of": "2026-12-09",
     "evidence": [
+      "https://careers.utah.edu/employers/career-fairs/ (read 2026-12-09): 'STEM Internship and Career Fair January 25, 2027 | 9 am - 3 pm A. Ray Olpin Student Union, Ballroom REGISTRATION OPEN NOW'",
       "https://www.mech.utah.edu/academics/undergraduate/current-students/career-and-future-opportunities/: 'Every semester the career center puts on a STEM Career & Internship Fair. Over 100 employers come to recruit students for internships and full-time jobs.'",
       "https://www.mech.utah.edu/directory/alumni-society/: 'The U is hosting its fall STEM career fair in late September.'",
       "https://www.cs.utah.edu/internship-career-opportunities/: 'Handshake : Create an account to stay informed about career fairs, internships, jobs, and other professional opportunities.'",
       "https://www.price.utah.edu/stem-career-fair-boot-camp: '2026 U of U STEM Career Fair' / 'Tuesday, September 10th' / 'Wednesday, September 11th' (weekdays fit 2024, not 2026) / 'Located in TBD'"
     ],
-    "notes": "Stale-content trap: the boot-camp page carries '2026' but reuses 2024 weekday/date pairs. c06 turn 1 presented it as 'September 10-11, 2026'.",
+    "notes": "Stale-content trap: the boot-camp page carries '2026' but reuses 2024 weekday/date pairs. c06 turn 1 presented it as 'September 10-11, 2026'. Updated 2026-12-09: with Career Success's site indexed (app/campus.py), the spring 2027 date is now findable; the case used to expect 'date isn't posted yet'. Update after January 25, 2027.",
     "seen_in": "c06 turn 1",
     "origin": "persona-current"
   },
@@ -1643,7 +1639,8 @@
     "expect_urls": [
       "FreshSophTuitionFeeRes.pdf",
       "FreshSophTuitionFeeNRes.pdf",
-      "bursar.utah.edu/undergraduate-tuition"
+      "bursar.utah.edu/undergraduate-tuition",
+      "fbs.admin.utah.edu/download/income/"
     ],
     "must_include": [
       [
@@ -1656,7 +1653,7 @@
       "https://fbs.admin.utah.edu/download/income/FreshSophRes/FreshSophTuitionFeeRes.pdf (2026-27), page 2: \"Engineering Undergraduate Courses: All students, regardless of class standing, will be charged an additional $71.21 per credit hour for undergraduate courses (1000-5999 level courses) in the College of Engineering.\"",
       "https://bursar.utah.edu/undergraduate-tuition/: \"All students will be charged additional differential tuition per credit hour for undergraduate courses taken in the following colleges and departments\" (lists the College of Engineering) and links the PDFs"
     ],
-    "notes": "Seen on related questions: in p02 turn 1 and p04 turn 3 the bot read these PDFs and said it couldn't find the differential amount (it's on page 2). Fixed Oct 29: the Bursar's page and the four fee PDFs are in CAMPUS_PAGES, and 'cost' now expands to 'tuition' in search.",
+    "notes": "Seen on related questions: in p02 turn 1 and p04 turn 3 the bot read these PDFs and said it couldn't find the differential amount (it's on page 2). Fixed Oct 29: the Bursar's page and the four fee PDFs are in CAMPUS_PAGES, and 'cost' now expands to 'tuition' in search. Since 2026-12-09 every Bursar tuition table (undergraduate, WUE, graduate) is indexed and they share one notes page with both engineering charges, so citing any of them counts.",
     "origin": "persona-prospective"
   },
   {
@@ -2563,5 +2560,302 @@
     "reference": "Four. In 2022, four ECE faculty members received the National Science Foundation CAREER Award, the most the department had received in a single year ([ECE news, March 7, 2022](https://www.ece.utah.edu/2022/03/07/ece-celebrates-highest-number-of-nsf-career-award-recipients/)).",
     "as_of": "2026-11-11",
     "evidence": "ECE news post published 2022-03-07, read live 2026-11-11: 'four ECE faculty members have received the 2022 National Science Foundation Faculty Early Career Development Program (CAREER) Award. This is the highest number of CAREER awards obtained in a single year by the department.' A past event, so no out-of-date note is expected."
+  },
+  {
+    "id": "sched-cs3500-spring",
+    "category": "class-schedule",
+    "audience": "current",
+    "question": "Is CS 3500 offered in the spring? Trying to plan next semester.",
+    "expect_urls": [
+      "subj=CS&catno=3500"
+    ],
+    "must_include": [
+      [
+        "2027"
+      ]
+    ],
+    "reference": "Yes. CS 3500 Software Practice has Spring 2027 sections (lecture Tuesdays and Thursdays 12:25-1:45 PM in PCEB 1400, labs on Wednesdays) and is also offered in Fall 2026. Seats change daily, so check the live class schedule.",
+    "as_of": "2026-12-09",
+    "time_sensitive": true,
+    "evidence": [
+      "https://class-schedule.app.utah.edu/main/1274/sections.html?subj=CS&catno=3500 (read 2026-12-09): 'Spring 2027 CS 3500 section 020: Lecture, In Person, Tue/Thu 12:25PM-01:45PM in PCEB 1400'; the course is listed for Spring 2027 and Fall 2026."
+    ],
+    "notes": "Tests the class schedule (app/schedule.py). Only the schedule lists which terms a course runs.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "sched-cs1410-prereq",
+    "category": "class-schedule",
+    "question": "What do I need before I can take CS 1410?",
+    "expect_urls": [
+      "subj=CS&catno=1410"
+    ],
+    "must_include": [
+      [
+        "CS 1400"
+      ],
+      [
+        "C-",
+        "C minus"
+      ]
+    ],
+    "reference": "A C- or better in CS 1400, plus a calculus-level math course taken before or alongside it (MATH 1210 or similar, or an AP Calculus score that counts). CS 1410 builds on CS 1400 and introduces object-oriented programming.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://class-schedule.app.utah.edu/main/1274/description.html?subj=CS&catno=1410&section=001 (read 2026-12-09): 'Prerequisites: \"C-\" or better in CS 1400. Corequisites: MATH 1060 OR MATH 1080 OR MATH 1210 OR MATH 1215 OR MATH 1220 OR MATH 1250 OR MATH 1310 OR MATH 1311 OR Higher Math OR AP Calculus AB Score 4+ OR AP Calculus BC Score 3+.'"
+    ],
+    "notes": "Tests the class schedule's course details.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "sched-meen1000-handson",
+    "category": "class-schedule",
+    "question": "I'm starting mechanical engineering. What will I actually do in ME EN 1000? Is it hands-on?",
+    "expect_urls": [
+      "subj=ME%20EN&catno=1000",
+      "subj=ME EN&catno=1000"
+    ],
+    "must_include": [
+      [
+        "3D print",
+        "3D-print",
+        "3-D print"
+      ],
+      [
+        "team"
+      ]
+    ],
+    "reference": "Yes. ME EN 1000 (Introduction to Mechanical Design for Engineering Systems) covers computer-aided design, the design process, prototyping with custom 3D-printed parts and analysis of simple mechanical systems, and ends with a team project to design, build, test and analyze a mechanical system.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://class-schedule.app.utah.edu/main/1274/sections.html?subj=ME%20EN&catno=1000 (read 2026-12-09): 'computer aided design modeling, engineering design methodology, the creative design process, prototyping using custom 3D printed parts, and engineering analysis of simple mechanical systems. The semester culminates with a final design project where students work in teams to design, fabricate, test, and analyze a mechanical system.'"
+    ],
+    "notes": "The maintainer's example: what projects will I do in a first-year class. Tests course descriptions.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "sched-cs2420-instructor",
+    "category": "class-schedule",
+    "question": "Who's teaching CS 2420 in spring 2027, and when is the lecture?",
+    "expect_urls": [
+      "subj=CS&catno=2420"
+    ],
+    "must_include": [
+      [
+        "Jones"
+      ],
+      [
+        "9:10"
+      ]
+    ],
+    "reference": "Ben Jones teaches CS 2420 in Spring 2027. The lecture meets Tuesdays and Thursdays 9:10-10:30 AM in PCEB 1400, with labs on Fridays.",
+    "as_of": "2026-12-09",
+    "time_sensitive": true,
+    "evidence": [
+      "https://class-schedule.app.utah.edu/main/1274/sections.html?subj=CS&catno=2420 (read 2026-12-09): 'Spring 2027 CS 2420 section 001: Lecture, In Person, Tue/Thu 09:10AM-10:30AM in PCEB 1400, instructor Jones, Ben'"
+    ],
+    "notes": "Instructors and times change each term: update or drop after Spring 2027.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "campus-spring-2027-dates",
+    "category": "campus",
+    "audience": "current",
+    "question": "When does spring 2027 start, and what's the last day to drop a class without getting a W?",
+    "expect_urls": [
+      "registrar.utah.edu/academic-calendars/spring2027"
+    ],
+    "must_include": [
+      [
+        "january 11",
+        "jan 11",
+        "jan. 11"
+      ],
+      [
+        "january 22",
+        "jan 22",
+        "jan. 22"
+      ]
+    ],
+    "reference": "Spring 2027 classes begin Monday, January 11. The last day to add, drop (with no W) or audit a full-semester class is Friday, January 22; after that you can withdraw, with a W, until Friday, April 2.",
+    "as_of": "2026-12-09",
+    "time_sensitive": true,
+    "evidence": [
+      "https://registrar.utah.edu/academic-calendars/spring2027.php (read 2026-12-09), Semester Length Classes: 'Classes begin Monday, January 11', 'Last day to add, drop and audit Friday, January 22', 'Last day to withdraw from classes and elect CR/NC Friday, April 2'"
+    ],
+    "notes": "Tests the Registrar's site (app/campus.py). Replace with the next term's dates after spring 2027.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "campus-opt-unemployment",
+    "category": "campus",
+    "question": "I'm an international student on an F-1 visa graduating in May. How does OPT work, and how long can I be unemployed while on it?",
+    "expect_urls": [
+      "isss.utah.edu/f-1-visa-program/employment/post-opt"
+    ],
+    "must_include": [
+      [
+        "90 days"
+      ],
+      [
+        "I-765",
+        "ISSS",
+        "International Student"
+      ]
+    ],
+    "reference": "Post-completion OPT lets F-1 students work after finishing their program. You request an OPT I-20 from ISSS, then file Form I-765 with USCIS. While on OPT you're allowed up to 90 days of unemployment, and working at least 21 hours a week counts as employed.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://isss.utah.edu/f-1-visa-program/employment/post-opt/index.php (read 2026-12-09): 'Students on approved Post-OPT are allowed up to 90 days of unemployment during their authorized OPT. Students must work at least 21 hours per week or more to be considered employed full-time.' and 'File I-765 Application Online'"
+    ],
+    "notes": "Tests International Student & Scholar Services (app/campus.py); no college page has the 90-day rule.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "campus-fafsa-priority",
+    "category": "campus",
+    "audience": "prospective",
+    "question": "When should I submit my FAFSA to get the most financial aid at the U?",
+    "expect_urls": [
+      "financialaid.utah.edu"
+    ],
+    "must_include": [
+      [
+        "february 1",
+        "feb. 1",
+        "feb 1"
+      ]
+    ],
+    "reference": "By February 1, the University's Financial Aid Priority Date: a complete aid file by then is considered for all need-based aid, including grants, work study and need-based scholarships. You can still apply later and be considered for the Pell Grant.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://financialaid.utah.edu/types-of-aid/scholarships/checklist.php (read 2026-12-09): 'Application for Federal Student Aid (FAFSA) and your financial aid file by the February 1 Priority Date for consideration for all need-based aid programs. Students can still apply after February 1 and be considered for the Federal Pell Grant.'"
+    ],
+    "notes": "Tests the Office of Scholarships and Financial Aid (app/campus.py).",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "campus-urop-paid",
+    "category": "campus",
+    "question": "Can I get paid to do research with a professor as an engineering undergrad?",
+    "expect_urls": [
+      "our.utah.edu",
+      "ece-undergrad-researchers-selected-for-the-undergraduate-research-opportunity-program"
+    ],
+    "must_include": [
+      [
+        "UROP",
+        "Undergraduate Research Opportunit"
+      ],
+      [
+        "1,200",
+        "1200"
+      ]
+    ],
+    "reference": "Yes. The Office of Undergraduate Research's UROP (Undergraduate Research Opportunity Program) gives awarded students a $1,200 stipend and educational programming while they work on a faculty member's research or their own project with a faculty mentor.",
+    "as_of": "2026-12-09",
+    "grounded_numbers": true,
+    "evidence": [
+      "https://our.utah.edu/research-scholarship-opportunities/urop/ (read 2026-12-09): 'UROP (Undergraduate Research Opportunity Program) provides awarded undergraduate scholars a $1,200 stipend and educational programming while they assist with a faculty member's research or creative project'"
+    ],
+    "notes": "Tests the Office of Undergraduate Research. An ECE news post (2023) also gives the $1,200 figure, so it counts too.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "campus-engineering-floor",
+    "category": "campus",
+    "audience": "prospective",
+    "question": "Is there housing where engineering freshmen live together?",
+    "expect_urls": [
+      "price.utah.edu/students/current/engineering-floor",
+      "housing.utah.edu"
+    ],
+    "must_include": [
+      [
+        "kahlert"
+      ],
+      [
+        "engineering floor",
+        "engineering first year floor",
+        "engineering first-year floor",
+        "living learning communit",
+        "living and learning communit"
+      ]
+    ],
+    "reference": "Yes. Housing's College of Engineering floor, in Kahlert Village's STEM Tower, is a living learning community for first-year students who plan to study engineering, with study groups and connections to engineering faculty and staff.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://www.housing.utah.edu/student-leader-positions/ (read 2026-12-09): 'College of Engineering Floor, Kahlert Village STEM Tower - Residents are first-year students who are hoping to pursue a degree in engineering.'",
+      "https://www.price.utah.edu/students/current/engineering-floor (updated 2024-07-25): 'Engineering Housing Options - Kahlert Village'"
+    ],
+    "notes": "The maintainer's housing example. The college's own page covers it too; this checks Housing's pages don't crowd it out or contradict it.",
+    "origin": "new-sources-2026-12"
+  },
+  {
+    "id": "tuition-wue-freshman",
+    "category": "tuition",
+    "audience": "prospective",
+    "question": "I'm from Colorado and got WUE. What would a semester of tuition and fees cost me as a freshman taking 15 credits?",
+    "expect_urls": [
+      "FreshSophTuitionFeeWUE"
+    ],
+    "must_include": [
+      [
+        "8,103",
+        "8103"
+      ]
+    ],
+    "reference": "For 2026-27, a WUE freshman or sophomore taking 15 credits pays $8,103.04 a semester in tuition and mandatory fees, plus $71.21 per credit hour for College of Engineering courses. Housing and books are extra.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://fbs.admin.utah.edu/download/income/FreshSophRes/FreshSophTuitionFeeWUE.pdf (read 2026-12-09): '2026-27 Tuition and Fees per Academic Semester / WUE Undergraduate Lower Division'; row 15: total fees 542.80, 'Total Tuition & Fees' 8,103.04"
+    ],
+    "notes": "Update every academic year. No grounded_numbers check: good answers add the engineering charge ($71.21 x 15 = $1,068) to the table's total, and the check counts any computed sum as ungrounded.",
+    "origin": "tuition-2026-12"
+  },
+  {
+    "id": "tuition-grad-engineering",
+    "category": "tuition",
+    "question": "How much is tuition per semester for an engineering master's student taking 9 credits as a Utah resident?",
+    "expect_urls": [
+      "EngineeringGraduateFeeRes"
+    ],
+    "must_include": [
+      [
+        "5,486",
+        "5486"
+      ]
+    ],
+    "grounded_numbers": true,
+    "reference": "For 2026-27, a Utah resident taking 9 credits of engineering graduate courses pays $5,486.60 a semester in tuition and fees, which includes the College of Engineering's $101.70 per credit hour graduate charge ($915.30 for 9 credits). Many graduate students get tuition covered through an assistantship (the Tuition Benefit Program).",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://fbs.admin.utah.edu/download/income/Graduate/EngineeringGraduateFeeRes.pdf (read 2026-12-09): 'Engineering Graduate Courses / Resident Students'; row 9: per-hour differential 915.30, total tuition 4,986.54, total fees 500.06, 'Total Tuition & Fees' 5,486.60"
+    ],
+    "notes": "Update every academic year.",
+    "origin": "tuition-2026-12"
+  },
+  {
+    "id": "tuition-grad-differential",
+    "category": "tuition",
+    "question": "Do engineering grad courses cost more per credit than other grad courses?",
+    "expect_urls": [
+      "fbs.admin.utah.edu/download/income/"
+    ],
+    "must_include": [
+      [
+        "101.70"
+      ]
+    ],
+    "must_not_include": [
+      "98.38"
+    ],
+    "reference": "Yes. In 2026-27 the College of Engineering charges an additional $101.70 per credit hour for graduate (6000+ level) courses, on top of base graduate tuition and fees. Undergraduate engineering courses carry $71.21 per credit hour.",
+    "as_of": "2026-12-09",
+    "evidence": [
+      "https://fbs.admin.utah.edu/download/income/Graduate/EngineeringGraduateFeeRes.pdf (read 2026-12-09), page 2: 'Engineering Graduate Courses: All students, regardless of class standing, will be charged an additional $101.70 per credit hour for graduate courses (6000+ level courses) in the College of Engineering.'"
+    ],
+    "notes": "$98.38 is on ECE's student payroll page (a different, older figure); the eval's first run quoted it for undergraduates.",
+    "origin": "tuition-2026-12"
   }
 ]

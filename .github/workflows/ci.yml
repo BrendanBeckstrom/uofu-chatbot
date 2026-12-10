@@ -40,6 +40,12 @@ jobs:
       - name: Website sync (fake WordPress site)
         run: python -m tests.test_sync
 
+      - name: Class schedule reader (fake schedule site)
+        run: python -m tests.test_schedule
+
+      - name: Campus-site crawler (fake WordPress, sitemap and plain sites)
+        run: python -m tests.test_campus
+
       - name: Rate limits, tokens and spend cap
         run: python -m tests.test_guard
 

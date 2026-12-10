@@ -6,6 +6,9 @@
     python -m app.sync update                # fetch only what changed since the last sync
     python -m app.sync reconcile             # also drop pages that were deleted or unpublished
     python -m app.sync documents             # handbooks, degree plans and flowcharts (PDFs + CS handbook)
+    python -m app.sync schedule              # the University class schedule for engineering students' subjects
+    python -m app.sync schedule --offline    # rebuild its documents from data/raw/schedule.json
+    python -m app.sync campus [--site HOST]  # campus office, lab and center sites (app/campus.py)
     python -m app.sync status
 
 While the server runs, the same update happens automatically in the background when a question
@@ -22,9 +25,10 @@ from urllib.parse import urlparse
 
 import httpx
 
-from . import config
+from . import campus, config
 from .documents import CAMPUS, DocumentSync
 from .extract import rendered_page, rest_content_to_text
+from .schedule import SITE as SCHEDULE, ScheduleSync
 from .store import Store, doc_key, write_atomic
 from .wp import Blocked, PoliteClient, fetch_all, newest_modified, robots_ok
 
@@ -119,8 +123,9 @@ class Syncer:
             for n, d in enumerate(todo, 1):
                 try:
                     resp = await self.client.get(d["url"])
+                    html = "html" in resp.headers.get("content-type", "")  # some pages redirect to a PDF
                     raw.rendered[d["url"]] = {"modified": d["modified"],
-                                              "text": rendered_page(resp.text, d["url"])["text"]}
+                                              "text": rendered_page(resp.text, d["url"])["text"] if html else ""}
                     raw.dirty = True
                 except (httpx.HTTPError, Blocked) as e:
                     self.log(f"[{site}]   skip {d['url']}: {type(e).__name__}")
@@ -229,8 +234,9 @@ class Syncer:
 
     # ---- planning documents -----------------------------------------------------------------
 
-    async def sync_documents(self, include_handbook: bool = True) -> int:
-        changed, removed = await DocumentSync(self.client, self.log).sync(include_handbook)
+    async def sync_documents(self, include_handbook: bool = True, offline: bool = False) -> int:
+        docsync = DocumentSync(self.client, self.log)
+        changed, removed = (docsync.reextract_saved(), 0) if offline else await docsync.sync(include_handbook)
         fresh = {d["key"]: d for d in DocumentSync(self.client).docs()}
         for key in [k for k, d in self.store.docs.items()
                     if (d["type"] in DOC_TYPES or d["site"] == CAMPUS) and k not in fresh]:
@@ -243,6 +249,43 @@ class Syncer:
     def documents_due(self) -> bool:
         checked = self.store.state.get("documents", {}).get("checked", 0)
         return time.time() - checked > config.RECONCILE_DAYS * 86400
+
+    # ---- class schedule ---------------------------------------------------------------------
+
+    async def sync_schedule(self, offline: bool = False) -> int:
+        sched = ScheduleSync(self.client, self.log)
+        changed = 0 if offline else await sched.sync()
+        fresh = {d["key"]: d for d in sched.docs()}
+        for key in [k for k, d in self.store.docs.items() if d["site"] == SCHEDULE and k not in fresh]:
+            self.store.remove(key)
+            self.dirty = True
+        n = self._apply(list(fresh.values()))
+        self.store.state.setdefault("schedule", {})["checked"] = time.time()
+        self.log(f"[schedule] {changed} class lists or descriptions changed, {len(fresh)} indexed")
+        return n
+
+    # ---- campus sites -----------------------------------------------------------------------
+
+    async def sync_campus(self, hosts: list[str] | None = None, offline: bool = False) -> int:
+        if not offline:
+            await campus.sync_sites(self.client, hosts or list(campus.SITES), self.log)
+        fresh = {d["key"]: d for d in campus.CampusSync(self.client).docs()}
+        for key in [k for k in self.store.docs if k.startswith(campus.KEY + ":") and k not in fresh]:
+            self.store.remove(key)
+            self.dirty = True
+        n = self._apply(list(fresh.values()))
+        self.store.state.setdefault("campus", {})["checked"] = time.time()
+        self.log(f"[campus] {len(fresh)} pages indexed from {len(campus.SITES)} sites")
+        return n
+
+    def campus_due(self) -> bool:
+        checked = self.store.state.get("campus", {}).get("checked", 0)
+        return bool(checked) and time.time() - checked > config.RECONCILE_DAYS * 86400
+
+    def schedule_due(self) -> bool:
+        """Only once `python -m app.sync schedule` has run: the first read takes a few hours."""
+        checked = self.store.state.get("schedule", {}).get("checked", 0)
+        return bool(checked) and time.time() - checked > config.RECONCILE_DAYS * 86400
 
     # ---- orchestration ----------------------------------------------------------------------
 
@@ -277,6 +320,13 @@ class Syncer:
                 results["documents"] = await self.sync_documents()
             except (httpx.HTTPError, Blocked, OSError) as e:
                 self.log(f"[documents] sync failed: {type(e).__name__}: {e}")
+        if self.schedule_due() or (reconcile and self.store.state.get("schedule")):
+            try:
+                results["schedule"] = await self.sync_schedule()
+            except (httpx.HTTPError, Blocked, OSError) as e:
+                self.log(f"[schedule] sync failed: {type(e).__name__}: {e}")
+        if self.campus_due() or (reconcile and self.store.state.get("campus")):
+            results["campus"] = await self.sync_campus()  # each site's errors are caught and logged inside
         await self.save()
         if any(results.values()) and self.on_change:
             await self.on_change()
@@ -331,10 +381,11 @@ class Syncer:
 async def _cli(args):
     store = Store()
     syncer = Syncer(store, log=lambda m: print(m, flush=True))
-    sites = args.site or list(config.SITES)
-    unknown = [s for s in sites if s not in config.SITES]
+    known = campus.SITES if args.cmd == "campus" else config.SITES
+    sites = args.site or list(known)
+    unknown = [s for s in sites if s not in known]
     if unknown:
-        raise SystemExit(f"unknown site(s): {unknown}. Choose from {list(config.SITES)}")
+        raise SystemExit(f"unknown site(s): {unknown}. Choose from {list(known)}")
     started = time.time()
     try:
         if args.cmd == "build":
@@ -346,7 +397,13 @@ async def _cli(args):
             await asyncio.gather(*(build(s) for s in sites))
             await syncer.save()
         elif args.cmd == "documents":
-            await syncer.sync_documents(include_handbook=not args.no_render)
+            await syncer.sync_documents(include_handbook=not args.no_render, offline=args.offline)
+            await syncer.save()
+        elif args.cmd == "schedule":
+            await syncer.sync_schedule(offline=args.offline)
+            await syncer.save()
+        elif args.cmd == "campus":
+            await syncer.sync_campus(args.site or None, offline=args.offline)
             await syncer.save()
         elif args.cmd in ("update", "reconcile"):
             for site in sites:
@@ -364,9 +421,9 @@ async def _cli(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["build", "update", "reconcile", "documents", "status"])
-    ap.add_argument("--site", nargs="*", help=f"subset of: {' '.join(config.SITES)}")
-    ap.add_argument("--offline", action="store_true", help="build: use saved raw data, no network")
+    ap.add_argument("cmd", choices=["build", "update", "reconcile", "documents", "schedule", "campus", "status"])
+    ap.add_argument("--site", nargs="*", help=f"subset of: {' '.join(config.SITES)} (campus: hosts in app/campus.py)")
+    ap.add_argument("--offline", action="store_true", help="build, documents, schedule, campus: use saved raw data, no network")
     ap.add_argument("--no-render", action="store_true", help="build: skip reading thin pages' HTML")
     asyncio.run(_cli(ap.parse_args()))
 

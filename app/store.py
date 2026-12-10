@@ -17,7 +17,9 @@ def _read(path: Path, default):
 def write_atomic(path: Path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False))
+    # ASCII, with \u escapes: one emoji makes Python hold the whole file as 4 bytes a character while reading it,
+    # which took docs.json's load from ~300 MB to ~600 MB.
+    tmp.write_text(json.dumps(data))
     tmp.replace(path)  # atomic swap: readers never see a half-written file
 
 

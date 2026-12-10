@@ -262,7 +262,7 @@ async def main():
     from tests.fixtures import page
     recent = (date.today() - timedelta(days=30)).isoformat()
     pair = {d["key"]: d for d in [
-        page(90, "/solar-car-old", "Solar car team", "The solar car team races every summer.", site="mech",
+        page(90, "/solar-car-old", "Solar car team", "The solar car team raced every summer.", site="mech",
              base="https://www.mech.utah.edu", modified="2019-03-01T10:00:00"),
         page(91, "/solar-car", "Solar car team", "The solar car team races every summer.", site="mech",
              base="https://www.mech.utah.edu", modified=recent + "T10:00:00"),
