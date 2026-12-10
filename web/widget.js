@@ -268,15 +268,25 @@ textarea::placeholder { color: var(--muted); }
 .send { width: 36px; height: 36px; border-radius: 10px; background: var(--red); color: #fff; padding: 8px; flex: none; transition: background .15s, opacity .15s; }
 .send:hover { background: var(--red-dark); }
 .send:disabled { opacity: .35; cursor: default; }
-.save-btn[aria-busy="true"] svg { animation: bob 1s ease-in-out infinite; }
+/* while the PDF is made, a ring spins in place of the arrow (the svg); ::after is the tooltip */
+.save-btn[aria-busy="true"] { cursor: progress; }
+.save-btn[aria-busy="true"] svg { visibility: hidden; }
+.save-btn[aria-busy="true"]::before {
+  content: ""; position: absolute; inset: 9px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite;
+}
+.save-btn.saved svg { animation: rise .25s ease-out; }
 .save-status { background: var(--surface); color: var(--ink); font-size: 12.5px; padding: 7px 16px; border-bottom: 1px solid var(--line); text-align: center; }
 
 @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes bob { 50% { transform: translateY(2px); } }
+@keyframes pulse { 50% { opacity: .35; } }
 @keyframes blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation: none !important; transition: none !important; }
+  .save-btn[aria-busy="true"]::before { border-color: #fff; animation: pulse 1.6s ease-in-out infinite; }
+}
 
 /* phones: full-screen panel */
 @media (max-width: 560px) {
@@ -697,7 +707,7 @@ textarea::placeholder { color: var(--muted); }
   }
 
   // A take-home PDF of the chat: an AI summary, then highlights about the college (POST /api/summary).
-  let statusTimer = 0;
+  let statusTimer = 0, savedTimer = 0;
   // The download button stays visible but greyed out, with the reason in its tooltip.
   function saveBlocker() {
     if (!state.sessionId || !state.messages.some((m) => m.role === "bot" && m.text && !m.error)) {
@@ -711,6 +721,13 @@ textarea::placeholder { color: var(--muted); }
     btn.setAttribute("aria-label", btn.dataset.tip);
     btn.setAttribute("aria-disabled", String(!!why || saving));
     btn.setAttribute("aria-busy", String(saving));
+  }
+
+  function showSaved() {
+    const btn = $(".save-btn");
+    clearTimeout(savedTimer);
+    btn.innerHTML = ICON.check; btn.classList.add("saved");
+    savedTimer = setTimeout(() => { btn.innerHTML = ICON.download; btn.classList.remove("saved"); }, 2000);
   }
 
   function saveStatus(text, ms) {
@@ -746,6 +763,7 @@ textarea::placeholder { color: var(--muted); }
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       saveStatus("Chat summary saved to your downloads.", 4000);
+      showSaved();
     } catch (_) {
       saveStatus("The summary couldn't be made. Please try again.", 8000);
     } finally {
