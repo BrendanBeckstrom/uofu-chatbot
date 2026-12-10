@@ -200,7 +200,9 @@ minutes.
 ## Chat summary PDF (`app/summary.py`, `POST /api/summary`)
 
 The widget's header has a download icon ("Download PDF summary"). It's greyed out, with the reason in its
-tooltip, until the chat has an answer, and a status line shows under the header while the PDF is made. The
+tooltip, until the chat has an answer. While the PDF is made, a spinning ring takes the icon's place (it
+pulses instead for people who turn off animations) and a status line shows under the header; a check mark
+shows for two seconds once it's saved. The
 visitor gets a branded take-home page: an AI summary of their chat on top, then "About the Price College",
 highlights picked for what they talked about.
 
