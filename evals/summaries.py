@@ -22,7 +22,7 @@ import json
 import time
 from pathlib import Path
 
-from app import config
+from app import careers, config
 from app import summary as S
 from app.chat import ChatEngine
 from app.index import SearchIndex
@@ -83,6 +83,7 @@ async def run(cases: list[dict]):
         checks = grade(c, out)
         if out:
             out["titles"] = dict(sess.titles)
+            out["careers"] = careers.box(S.departments(turns))
             (out_dir / f"{c['id']}.pdf").write_bytes(S.render(out))
         raw = {k: len(data.get(k) or []) for k in ("key_points", "next_steps", "highlights")}
         kept = {k: len(out[k]) if out else 0 for k in raw}

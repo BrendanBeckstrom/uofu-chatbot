@@ -19,10 +19,27 @@ from datetime import date, timedelta
 from . import config, records
 
 
+def _answer(f: dict):
+    if f.get("question_id"):
+        return f["question_id"]
+    if f.get("question"):  # search-only answers carry no question ID
+        return f.get("session_id"), f["question"]
+    return f.get("id") or id(f)
+
+
+def latest_ratings(feedback: list[dict]) -> list[dict]:
+    """Each person's newest feedback record per answer. When two share a second, the one with details wins."""
+    latest = {}
+    for f in sorted(feedback, key=lambda f: (f.get("ts", ""), bool(f.get("reasons") or f.get("comment")))):
+        latest[(f.get("user"), _answer(f))] = f
+    return list(latest.values())
+
+
 def report(days: int = 30) -> dict:
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     rows = sorted((r for r in records.read("question", since) if r.get("user")), key=lambda r: r["ts"])
-    feedback = records.read("feedback", since)
+    feedback = sorted(records.read("feedback", since), key=lambda f: f.get("ts", ""))
+    rated = latest_ratings(feedback)
     questions = [r for r in rows if not r.get("error")]
     per_day: dict[str, dict] = defaultdict(lambda: {"people": set(), "questions": 0, "errors": 0})
     for r in rows:
@@ -47,8 +64,14 @@ def report(days: int = 30) -> dict:
         "topics": Counter(r.get("topic") or "unknown" for r in questions),
         "median_seconds": statistics.median(r["seconds"] for r in answered) if answered else None,
         "cost_usd": round(sum(r.get("cost_usd", 0) for r in rows), 4),
-        "feedback": {"up": sum(1 for f in feedback if f.get("rating") == 1),
-                     "down": sum(1 for f in feedback if f.get("rating") == -1)},
+        "feedback": {
+            "up": sum(1 for f in rated if f.get("rating") == 1),
+            "down": sum(1 for f in rated if f.get("rating") == -1),
+            "reasons": {side: Counter(r for f in rated if f.get("rating") == n for r in f.get("reasons") or [])
+                        for side, n in (("up", 1), ("down", -1))},
+        },
+        "recent_comments": [{"ts": f.get("ts", ""), "rating": f.get("rating"), "comment": f["comment"],
+                             "question": f.get("question", "")} for f in feedback if f.get("comment")][-10:],
         "daily": daily,
         "top_questions": repeat.most_common(10),
         "recent_gaps": [r["question"] for r in answered if r.get("gap")][-10:],
@@ -63,7 +86,11 @@ def _print(r: dict):
           f"cost: ${r['cost_usd']:.2f}   median answer: "
           + (f"{r['median_seconds']}s" if r["median_seconds"] is not None else "n/a"))
     print(f"  Declined: {dict(r['declined']) or 'none'}   couldn't fully answer: {r['content_gaps']}")
-    print(f"  Feedback: {r['feedback']['up']} up, {r['feedback']['down']} down")
+    fb = r["feedback"]
+    print(f"  Feedback (latest rating per person and answer): {fb['up']} up, {fb['down']} down")
+    for side, label in (("down", "What went wrong"), ("up", "What they liked")):
+        if fb["reasons"][side]:
+            print(f"    {label}: " + ", ".join(f"{k} {n}" for k, n in fb["reasons"][side].most_common()))
     print(f"  Audience: {dict(r['audience'])}")
     print("  Topics: " + ", ".join(f"{t} {n}" for t, n in r["topics"].most_common()))
     print("\n  Day         people  questions  errors")
@@ -77,6 +104,13 @@ def _print(r: dict):
         print("\n  Recent questions it couldn't fully answer (content to add or surface):")
         for q in r["recent_gaps"]:
             print(f"    - {q[:100]}")
+    if r["recent_comments"]:
+        print("\n  Recent feedback comments, newest last:")
+        for c in r["recent_comments"]:
+            side = {1: "up", -1: "down"}.get(c["rating"], "unrated")
+            print(f"    [{side}] {c['comment'][:300]}")
+            if c["question"]:
+                print(f"           about: {c['question'][:100]}")
 
 
 def main():

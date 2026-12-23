@@ -54,6 +54,18 @@
     ] },
   ];
 
+  // The popup after a thumbs down (-1) or up (1). The ids must match FEEDBACK_REASONS in app/server.py.
+  const FEEDBACK = {
+    "-1": { title: "What went wrong?", reasons: [
+      ["wrong", "Wrong information"], ["outdated", "Out of date"], ["unanswered", "Didn't answer my question"],
+      ["link", "Missing or broken link"], ["long", "Too long or confusing"], ["unsafe", "Offensive or unsafe"],
+    ] },
+    "1": { title: "What did you like?", reasons: [
+      ["accurate", "Accurate"], ["answered", "Answered my question"], ["links", "Useful links"], ["clear", "Easy to understand"],
+    ] },
+  };
+  const FB_MAX = 500;
+
   // ---------------------------------------------------------------- icons
   const ICON = {
     spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5c.4 0 .7.3.8.7l.9 3.6a6 6 0 0 0 4.4 4.4l3.6.9a.8.8 0 0 1 0 1.6l-3.6.9a6 6 0 0 0-4.4 4.4l-.9 3.6a.8.8 0 0 1-1.6 0l-.9-3.6a6 6 0 0 0-4.4-4.4l-3.6-.9a.8.8 0 0 1 0-1.6l3.6-.9a6 6 0 0 0 4.4-4.4l.9-3.6c.1-.4.4-.7.8-.7Z"/><path fill="currentColor" opacity=".7" d="M19 1.5c.2 0 .4.1.4.3l.3 1.1c.2.6.6 1 1.2 1.2l1.1.3a.4.4 0 0 1 0 .8l-1.1.3c-.6.2-1 .6-1.2 1.2l-.3 1.1a.4.4 0 0 1-.8 0l-.3-1.1c-.2-.6-.6-1-1.2-1.2l-1.1-.3a.4.4 0 0 1 0-.8l1.1-.3c.6-.2 1-.6 1.2-1.2l.3-1.1c0-.2.2-.3.4-.3Z"/></svg>',
@@ -251,10 +263,48 @@ svg { width: 100%; height: 100%; display: block; }
 .src span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .src-date { font-style: normal; color: var(--muted); font-size: 11px; white-space: nowrap; }
 
-.actions { display: flex; gap: 2px; }
+.actions { display: flex; align-items: center; gap: 2px; }
 .act { width: 28px; height: 28px; padding: 6px; border-radius: 7px; color: var(--muted); }
 .act:hover { background: var(--line); color: var(--ink); }
 .act[aria-pressed="true"] { color: var(--red); background: var(--red-tint); }
+.fb-thanks { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); margin-left: 6px; }
+
+/* feedback popup (openFeedback): covers the panel only, so the host page stays usable */
+.fb {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(0,0,0,.45); animation: fade .15s ease both;
+}
+.fb-card {
+  position: relative; width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 20px 20px 16px;
+  animation: rise .2s ease both;
+}
+.fb-card:focus, .fb-title:focus { outline: none; }
+.fb-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 7px; border-radius: 8px; color: var(--muted); }
+.fb-x:hover { background: var(--line); color: var(--ink); }
+.fb-title { font-family: var(--head); font-weight: 700; font-size: 18px; line-height: 1.25; margin: 0 0 4px; padding-right: 32px; color: var(--dark); }
+.fb-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.fb-chip { display: inline-flex; align-items: center; gap: 5px; text-align: left; }
+.fb-chip .ck { display: none; width: 13px; height: 13px; flex: none; }
+.fb-chip[aria-pressed="true"] .ck { display: block; }
+.fb-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.fb-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.fb-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+textarea.fb-text {
+  display: block; width: 100%; min-height: 80px; max-height: 160px; padding: 8px 10px; font-size: 14px;
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; transition: border-color .15s, box-shadow .15s;
+}
+textarea.fb-text:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(190,0,0,.12); }
+.fb-hint { margin: 6px 0 16px; font-size: 12.5px; color: var(--muted); }
+.fb-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.fb-skip, .fb-send { height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.fb-skip { border: 1.5px solid var(--line); color: var(--ink); }
+.fb-skip:hover { border-color: var(--ink); }
+.fb-send { background: var(--red); color: #fff; transition: background .15s, opacity .15s; }
+.fb-send:hover { background: var(--red-dark); }
+.fb-send:disabled { opacity: .35; cursor: default; background: var(--red); }
+.fb-x:focus-visible, .fb-skip:focus-visible, .fb-send:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* composer */
 .compose { padding: 10px max(12px, calc((100% - 680px) / 2)) 12px; background: var(--bg); }
@@ -280,6 +330,7 @@ textarea::placeholder { color: var(--muted); }
 
 @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes blink { 50% { opacity: 0; } }
@@ -296,6 +347,8 @@ textarea::placeholder { color: var(--muted); }
   .panel { width: 100vw; height: 100dvh; border-radius: 0; }
   .grip { display: none; }
   .launcher { height: 50px; }
+  .fb { align-items: flex-end; padding: 0; }
+  .fb-card { max-width: none; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 `;
 
@@ -466,6 +519,7 @@ textarea::placeholder { color: var(--muted); }
       setTimeout(() => input.focus(), 50);
       scrollDown();
     } else {
+      closeFeedback(false);
       launcher.focus();
     }
   }
@@ -612,6 +666,7 @@ textarea::placeholder { color: var(--muted); }
           <button class="act up" aria-label="Helpful" title="Helpful" aria-pressed="false">${ICON.up}</button>
           <button class="act down" aria-label="Not helpful" title="Not helpful" aria-pressed="false">${ICON.down}</button>
           <button class="act copy" aria-label="Copy answer" title="Copy">${ICON.copy}</button>
+          <span class="fb-thanks" role="status" aria-live="polite"></span>
         </div>
       </div>`;
     log.appendChild(el);
@@ -689,21 +744,106 @@ textarea::placeholder { color: var(--muted); }
       down.setAttribute("aria-pressed", String(msg.rating === -1));
     };
     mark();
-    const rate = async (r) => {
-      msg.rating = msg.rating === r ? 0 : r; mark(); save();
-      try {
-        await fetch(`${API}/api/feedback`, {
-          method: "POST", headers: { "Content-Type": "application/json", "X-Chat-Token": await getToken(false) },
-          body: JSON.stringify({ session_id: state.sessionId, question_id: msg.questionId || "", rating: msg.rating,
-                                 question: msg.question || "", answer: msg.text.slice(0, 8000) }),
-        });
-      } catch (_) {}
+    const rate = (r, btn) => {
+      msg.rating = msg.rating === r ? 0 : r; delete msg.feedbackSent; mark(); save();
+      postFeedback(msg, {});
+      if (msg.rating) openFeedback(view, msg, btn);
     };
-    up.onclick = () => rate(1);
-    down.onclick = () => rate(-1);
+    up.onclick = () => rate(1, up);
+    down.onclick = () => rate(-1, down);
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(msg.text); copy.innerHTML = ICON.check; setTimeout(() => (copy.innerHTML = ICON.copy), 1200); } catch (_) {}
     };
+  }
+
+  async function postFeedback(msg, extra) {
+    try {
+      await fetch(`${API}/api/feedback`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Chat-Token": await getToken(false) },
+        body: JSON.stringify({ session_id: state.sessionId, question_id: msg.questionId || "", rating: msg.rating,
+                               question: msg.question || "", answer: msg.text.slice(0, 8000), ...extra }),
+      });
+    } catch (_) {}
+  }
+
+  // The optional "what went wrong / what did you like" popup. The rating was already saved by rate().
+  let feedbackOpen = null;  // { el, opener }
+  function openFeedback(view, msg, opener) {
+    closeFeedback(false);
+    const kind = FEEDBACK[msg.rating], panel = $(".panel");
+    const el = document.createElement("div");
+    el.className = "fb";
+    el.innerHTML = `
+      <div class="fb-card" role="dialog" aria-labelledby="fb-title" tabindex="-1">
+        <button class="fb-x" type="button" aria-label="Close">${ICON.close}</button>
+        <h2 class="fb-title" id="fb-title" tabindex="-1">${esc(kind.title)}</h2>
+        <p class="fb-sub">Optional. Pick any that fit.</p>
+        <div class="fb-chips" role="group" aria-labelledby="fb-title">${kind.reasons.map(([id, label]) =>
+          `<button class="seg fb-chip" type="button" aria-pressed="false" data-id="${id}"><span class="ck">${ICON.check}</span>${esc(label)}</button>`).join("")}</div>
+        <div class="fb-label-row">
+          <label class="fb-label" for="fb-text">Tell us more (optional)</label>
+          <span class="fb-count" id="fb-count">0/${FB_MAX}</span>
+        </div>
+        <textarea class="fb-text" id="fb-text" rows="3" maxlength="${FB_MAX}" aria-describedby="fb-hint fb-count"></textarea>
+        <p class="fb-hint" id="fb-hint">Don't include personal information, like your uNID, grades or contact details.</p>
+        <div class="fb-btns">
+          <button class="fb-skip" type="button">Skip</button>
+          <button class="fb-send" type="button" disabled>Send feedback</button>
+        </div>
+      </div>`;
+    const chips = [...el.querySelectorAll(".fb-chip")], text = el.querySelector(".fb-text");
+    const submit = el.querySelector(".fb-send"), count = el.querySelector(".fb-count");
+    const picked = () => chips.filter((c) => c.getAttribute("aria-pressed") === "true");
+    const ready = () => { submit.disabled = !picked().length && !text.value.trim(); };
+    chips.forEach((c) => c.addEventListener("click", () => {
+      c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); ready();
+    }));
+    text.addEventListener("input", () => { count.textContent = `${text.value.length}/${FB_MAX}`; ready(); });
+    el.querySelector(".fb-x").addEventListener("click", () => closeFeedback(true));
+    el.querySelector(".fb-skip").addEventListener("click", () => closeFeedback(true));
+    submit.addEventListener("click", () => {
+      const details = { rating: msg.rating, reasons: picked().map((c) => c.dataset.id), comment: text.value.trim() };
+      closeFeedback(true);
+      msg.feedbackSent = true; save();
+      thank(view);
+      postFeedback(msg, details);
+    });
+    // A drag that starts in the text box and ends on the backdrop is a click on the backdrop; don't close for it.
+    let downOnBackdrop = false;
+    el.addEventListener("pointerdown", (e) => { downOnBackdrop = e.target === el; });
+    el.addEventListener("click", (e) => { if (e.target === el && downOnBackdrop) closeFeedback(true); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFeedback(true); return; }
+      if (e.key !== "Tab") return;
+      const items = [...el.querySelectorAll("button:not([disabled]), textarea")];
+      const i = items.indexOf(shadow.activeElement);
+      if (e.shiftKey ? i <= 0 : i === items.length - 1) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0].focus();
+      }
+    });
+    for (const child of panel.children) child.inert = true;
+    panel.appendChild(el);
+    feedbackOpen = { el, opener };
+    el.querySelector(".fb-title").focus();
+  }
+
+  function closeFeedback(refocus) {
+    if (!feedbackOpen) return;
+    const { el, opener } = feedbackOpen;
+    feedbackOpen = null;
+    el.remove();
+    for (const child of $(".panel").children) child.inert = false;
+    if (refocus) (opener.isConnected ? opener : input).focus();
+  }
+
+  function thank(view) {
+    const note = view.actions.querySelector(".fb-thanks");
+    note.textContent = "Thanks. Your feedback helps us improve the assistant.";
+    const below = note.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom;
+    if (below > 0) log.scrollTop += below + 8;
+    clearTimeout(note.timer);
+    note.timer = setTimeout(() => { note.textContent = ""; }, 4000);
   }
 
   // A take-home PDF of the chat: an AI summary, then highlights about the college (POST /api/summary).

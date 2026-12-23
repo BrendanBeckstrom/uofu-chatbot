@@ -9,5 +9,6 @@
 !data/
 data/*
 !data/docs.json
+!data/careers.json
 __pycache__/
 *.pyc

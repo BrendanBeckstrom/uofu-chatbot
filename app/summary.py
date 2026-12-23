@@ -1,5 +1,6 @@
-"""The take-home chat summary (POST /api/summary): an AI-written recap of the conversation, then highlights
-about the college chosen for what the visitor talked about, as a branded PDF.
+"""The take-home chat summary (POST /api/summary): an AI-written recap of the conversation, employers where
+recent graduates work (from app/careers.py, not the model), then highlights about the college chosen for what
+the visitor talked about, as a branded PDF.
 
 See docs/ARCHITECTURE.md, "Chat summary PDF".
 """
@@ -13,7 +14,7 @@ from urllib.parse import urlparse
 
 import anthropic
 
-from . import config, scope
+from . import careers, config, scope
 from .index import SearchIndex, as_of, is_old
 
 ASSETS = Path(__file__).parent / "assets"
@@ -21,6 +22,10 @@ MD_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 RANKING_RE = re.compile(r"\b(rank(s|ed|ing|ings)?|top[- ]\d+|no\. ?\d+|number one|"
                         r"best in the (nation|country|state|world|west))\b|#\d+", re.I)
+# Graduates' pay stays out of the PDF (docs/ARCHITECTURE.md, "Chat summary PDF"). Not "paid internship" or "pay tuition".
+PAY_RE = re.compile(r"\b(salar(y|ies)|wages?|earnings|compensation|(starting|average|median|entry-level|annual) pay|"
+                    r"(earn(s|ed|ing)?|mak(e|es|ing)|made) (an? |about |around |over |up to |more than |roughly |between |"
+                    r"average |of )*\$)", re.I)
 YEAR_RE = re.compile(r"\b(19|20)\d\d\b")
 # Comparisons with other schools stay out of the PDF (docs/reports/recruiting-research-2026-11-05.md).
 COMPARISON_RE = re.compile(r"\b(better than|than (other|any other|most) (schools|universities|colleges)|"
@@ -85,6 +90,8 @@ answer gave for it ("" if none). When an answer said a source was old or may be 
 - next_steps: one to three things the answers suggested doing (an info session, a visit, contacting an \
 office), each with its link or "".
 - Leave out what the assistant declined or couldn't answer, and don't quote the visitor.
+- Never mention salaries, pay or what graduates earn, anywhere in the summary or highlights, even when the chat \
+did. If that's what they asked about, write about the program and careers without it.
 
 Part 2 is highlights about the college (highlights), printed on a page of their own:
 - From <college_pages>, pick eight things the visitor would find worth knowing, given what they talked \
@@ -274,7 +281,7 @@ def check(data: dict, turns: list[tuple[str, str]], pages: list[dict]) -> dict:
         out = []
         for it in data.get(key) or []:
             text = str(it.get("text", "")).strip()
-            if not text or not grounded(text, answers) or COMPARISON_RE.search(text):
+            if not text or not grounded(text, answers) or COMPARISON_RE.search(text) or PAY_RE.search(text):
                 continue
             url = str(it.get("url", "")).strip()
             out.append({"text": text, "url": url if url.rstrip("/") in cited else ""})
@@ -293,7 +300,7 @@ def check(data: dict, turns: list[tuple[str, str]], pages: list[dict]) -> dict:
         if not text or not grounded(heading, source) or not grounded(text, source) or not named(text, whole):
             continue
         everything = " ".join((heading, text, stat, label))
-        if COMPARISON_RE.search(everything) or not dated_ranking(everything):
+        if COMPARISON_RE.search(everything) or PAY_RE.search(everything) or not dated_ranking(everything):
             continue
         if not stat or not numbers(stat) or not grounded(stat, source):
             stat = label = ""
@@ -301,14 +308,15 @@ def check(data: dict, turns: list[tuple[str, str]], pages: list[dict]) -> dict:
             stat, label = big_number(stat, label, source)
         link_text = str(h.get("link_text") or "").strip()
         if (len(link_text) > 60 or not grounded(link_text, source) or not named(link_text, whole)
-                or COMPARISON_RE.search(link_text)):
+                or COMPARISON_RE.search(link_text) or PAY_RE.search(link_text)):
             link_text = ""
         highlights.append({"heading": heading, "text": text, "stat": stat, "stat_label": label,
                            "link_text": link_text, "page": page})
     title = str(data.get("title", "")).strip()
-    overview = str(data.get("overview", "")).strip()
+    overview = " ".join(s for s in re.split(r"(?<=[.!?])\s+", str(data.get("overview", "")).strip())
+                        if not PAY_RE.search(s))
     return {
-        "title": title if grounded(title, answers) else "",
+        "title": title if grounded(title, answers) and not PAY_RE.search(title) else "",
         "overview": overview if grounded(overview, answers) and not COMPARISON_RE.search(overview) else "",
         "key_points": items("key_points")[:6],
         "next_steps": items("next_steps")[:3],
@@ -353,12 +361,14 @@ async def build(client, index: SearchIndex, transcript: list[tuple[str, str]], t
     if not turns:
         raise NothingToSummarize
     cited = {u for _, a in turns for _, u in MD_LINK_RE.findall(a)}
-    pages = college_pages(index, departments(turns), cited) if index else []
+    sites = departments(turns)
+    pages = college_pages(index, sites, cited) if index else []
     data, usage = await write(client, turns, pages, audience)
     summary = check(data, turns, pages)
     if not (summary["overview"] or summary["key_points"]):
         return None, usage
     summary["titles"] = titles
+    summary["careers"] = careers.box(sites)
     return summary, usage
 
 
@@ -371,6 +381,39 @@ def _link(text: str, url: str) -> str:
 def _host_path(url: str) -> str:
     u = urlparse(url)
     return (u.hostname or "").removeprefix("www.") + (u.path.rstrip("/") if len(u.path) < 60 else u.path[:57] + "…")
+
+
+def careers_html(box: dict | None) -> str:
+    """The "Where U engineers work" box from careers.box(): built from U Career Success data, never by the model."""
+    if not box:
+        return ""
+    items = [f"<li><strong>{html.escape(d['name'])}:</strong> recent graduates went to work at "
+             f"{html.escape(careers.join(d['employers']))}.</li>" for d in box["departments"]]
+    fair, terms = box.get("fairs"), box.get("terms") or []
+    if fair:
+        names = html.escape(careers.join(fair["employers"]))
+        first, last = (html.escape(t) for t in (terms[0], terms[-1]))
+        if fair["kind"] == "related":
+            items.append(f"<li><strong>At the U’s STEM career fairs:</strong> employers in related fields include "
+                         f"{names}.</li>")
+        elif first == last:
+            items.append(f"<li>Employers at the U’s STEM career fair in {first} include {names}.</li>")
+        elif fair["kind"] == "every":
+            items.append(f"<li>Employers that came to every U STEM career fair from {first} to {last} include "
+                         f"{names}.</li>")
+        else:
+            items.append(f"<li>Employers that came most often to the U’s STEM career fairs, {first} to {last}, "
+                         f"include {names}.</li>")
+    sources = []
+    if box["departments"]:
+        sources.append(f"its survey of {html.escape(box['graduates'])}")
+    if fair:
+        sources.append("its STEM career fair " + (f"list, {first}" if first == last else f"lists, {first} to {last}"))
+    heading = "Where U engineers work" if box["departments"] else "Career fair employers"
+    return (f'<section class="careers"><h2>{heading}</h2><ul>{"".join(items)}</ul>'
+            f'<p class="note">From U Career Success: {" and ".join(sources)}. These are examples, not a complete '
+            f"list or a promise of a job, and graduates apply to employers anywhere. Upcoming career fairs: "
+            f'<a href="{careers.EVENTS_PAGE}">careers.utah.edu/events</a></p></section>')
 
 
 def page_html(summary: dict, made: date, fit: str = "") -> str:
@@ -413,6 +456,7 @@ def page_html(summary: dict, made: date, fit: str = "") -> str:
 {f'<p class="overview">{html.escape(summary["overview"])}</p>' if summary["overview"] else ""}
 {f'<section><h2>Key points</h2><ul class="points">{key_points}</ul></section>' if key_points else ""}
 {f'<section class="steps"><h2>Next steps</h2><ul class="points">{steps}</ul></section>' if steps else ""}
+{careers_html(summary.get("careers"))}
 {about}
 </main>
 </body></html>"""
@@ -441,7 +485,15 @@ ul.points li { margin: 0 0 5pt; }
 .src, p.src { color: #707271; font-size: 9pt; }
 .steps { background: #f4f4f4; border-left: 3pt solid #BE0000; padding: 2pt 12pt 8pt; margin-top: 14pt; }
 .steps h2 { margin-top: 8pt; }
+.careers { border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000; padding: 1pt 12pt 6pt; margin-top: 14pt;
+  break-inside: avoid; font-size: 9.5pt; line-height: 1.35; }
+.careers h2 { margin: 6pt 0 3pt; }
+.careers ul { margin: 0; padding: 0; list-style: none; }
+.careers li { margin: 0 0 2pt; }
+.careers .note { color: #707271; font-size: 8pt; line-height: 1.3; margin: 4pt 0 0; }
 .about { break-before: page; border-top: 1pt solid #d6d6d6; padding-top: 12pt; }
+/* When the summary runs past page 1, render() first tries the highlights under it on that last page. */
+.about.follow { break-before: auto; margin-top: 18pt; }
 .about-head { break-inside: avoid; break-after: avoid; margin-bottom: 10pt; }
 .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 8.5pt; font-weight: 700; color: #BE0000; margin: 0; }
 .about h2 { color: #000; font-size: 16pt; margin: 2pt 0 2pt; }
@@ -465,21 +517,32 @@ FITS = ("", "snug", "tight")
 
 def render(summary: dict, made: date | None = None) -> bytes:
     """A tagged (PDF/UA-1) PDF, so screen readers can read it. The highlights get one page of their own: if
-    long cards would spill onto another, it tries smaller cards, then drops the last ones (keeping four)."""
+    long cards would spill onto another, it tries smaller cards, then drops the last ones (keeping four). When
+    the summary itself runs past page 1, the highlights first try the same steps under it on its last page, so
+    that page isn't left mostly empty."""
     from weasyprint import HTML  # imported here: the chat works without the PDF library's system packages
     made, variant = made or date.today(), "pdf/ua-1"
 
     def doc(s, fit=""):
         return HTML(string=page_html(s, made, fit), base_url=str(ASSETS) + "/").render(pdf_variant=variant)
 
-    out = doc(summary)
-    if summary["highlights"]:
-        room = len(doc({**summary, "highlights": []}).pages) + 1
-        fits, cards = list(FITS[1:]), list(summary["highlights"])
-        while len(out.pages) > room and (fits or len(cards) > 4):
-            if fits:
-                fit = fits.pop(0)
-            else:
-                cards.pop()
-            out = doc({**summary, "highlights": cards}, fit)
+    def fitted(room: int, follow: str = ""):
+        cards, out = list(summary["highlights"]), None
+        for fit in FITS:
+            out = doc({**summary, "highlights": cards}, f"{fit} {follow}".strip())
+            if len(out.pages) <= room:
+                return out, True
+        while len(cards) > 4:
+            cards.pop()
+            out = doc({**summary, "highlights": cards}, f"tight {follow}".strip())
+            if len(out.pages) <= room:
+                return out, True
+        return out, False
+
+    if not summary["highlights"]:
+        return doc(summary).write_pdf(pdf_variant=variant)
+    before = len(doc({**summary, "highlights": []}).pages)
+    out, fits = fitted(before, "follow") if before > 1 else (None, False)
+    if not fits:
+        out, _ = fitted(before + 1)
     return out.write_pdf(pdf_variant=variant)

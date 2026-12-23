@@ -113,9 +113,9 @@ def wait_text(seconds: float) -> str:
     return f"{seconds / 3600:.0f} hours"
 
 
-def light_limit(request: Request, limiter: guard.SlidingWindowLimiter):
-    """Search, events and feedback: cheap, but still capped so they can't be hammered."""
-    wait = limiter.check(guard.client_ip(request))
+def light_limit(request: Request, limiter: guard.SlidingWindowLimiter, key: str | None = None):
+    """Search, events and feedback: cheap, but still capped so they can't be hammered. Per IP unless given a key."""
+    wait = limiter.check(key or guard.client_ip(request))
     if wait:
         raise HTTPException(429, f"Too many requests. Try again in {wait_text(wait)}.",
                             headers={"Retry-After": str(int(wait + 0.999)), "Cache-Control": "no-store"})
@@ -143,6 +143,12 @@ class FeedbackIn(BaseModel):
     question: str = Field(default="", max_length=1500)
     answer: str = Field(default="", max_length=8000)
     comment: str = Field(default="", max_length=1000)
+    reasons: list[str] = []
+
+
+# The feedback popup's reason ids for each rating. Their labels are FEEDBACK in web/widget.js; keep the two in step.
+FEEDBACK_REASONS = {-1: {"wrong", "outdated", "unanswered", "link", "long", "unsafe"},
+                    1: {"accurate", "answered", "links", "clear"}}
 
 
 @app.post("/api/token")
@@ -273,9 +279,11 @@ async def feedback(body: FeedbackIn, request: Request):
     tid = guard.verify_token(request.headers.get("x-chat-token"))
     if not tid:
         return JSONResponse({"detail": "token_required"}, status_code=401, headers={"Cache-Control": "no-store"})
-    light_limit(request, guard.feedback_limiter)
+    light_limit(request, guard.feedback_limiter, tid)
     fields = body.model_dump()
     fields["session_id"] = (fields["session_id"] or "")[:8]
+    allowed = FEEDBACK_REASONS.get(body.rating, set())
+    fields["reasons"] = [r for r in dict.fromkeys(body.reasons) if r in allowed][:10]
     ts = records.now_local()
     records.save("feedback", {"id": records.new_id("f"), "ts": ts, "day": ts[:10], "user": anon_user(tid),
                               **{k: redact(v) if isinstance(v, str) else v for k, v in fields.items()}})

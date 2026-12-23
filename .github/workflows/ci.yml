@@ -55,5 +55,8 @@ jobs:
       - name: Chat-summary PDF (scripted fake Claude)
         run: python -m tests.test_summary
 
+      - name: Career data and the PDF's employer box (made-up employers)
+        run: python -m tests.test_careers
+
       - name: Eval graders accept good answers and reject empty ones
         run: python -m evals.run selftest

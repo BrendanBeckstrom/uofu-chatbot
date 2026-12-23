@@ -22,6 +22,7 @@ and review what it proposes.
    .venv/bin/python -m tests.test_guard
    .venv/bin/python -m tests.test_analytics
    .venv/bin/python -m tests.test_summary
+   .venv/bin/python -m tests.test_careers
    .venv/bin/python -m evals.run selftest   # needs internet for the events calendar
    ```
 4. **If you changed what the bot says or how it searches,** also run the real-answer eval. It costs
@@ -99,6 +100,23 @@ All in `web/widget.js`:
 
 Reload the page to see changes; the server sends the widget uncached. Only link utah.edu pages you have
 opened and checked.
+
+### Change the feedback popup's reasons
+
+The popup after a thumbs up or down (ARCHITECTURE.md, "The feedback popup") keeps its reasons in two
+places. Change both in the same pull request:
+
+1. **The labels** visitors see are `FEEDBACK` in `web/widget.js`, one `[id, label]` pair per chip, listed
+   under `"-1"` (thumbs down) or `"1"` (thumbs up). The heading and the other popup text are in
+   `openFeedback()`.
+2. **The ids** the server accepts are `FEEDBACK_REASONS` in `app/server.py`. The server silently drops an id
+   that isn't listed there for that rating, so a chip whose id is missing on the server records nothing.
+3. **To rename a label,** keep its id. To change what a reason means, give it a new id rather than reusing an
+   old one, so old records still mean what they meant.
+4. **Old ids stay readable.** `app/analytics.py` counts whatever ids are stored, so records with a retired
+   id still show up in the report under that id. Add the change to the table in ARCHITECTURE.md.
+5. Run `python -m tests.test_guard`, which checks which ids the server keeps, and update its ids if you
+   removed one it uses.
 
 ### Make search find the right page
 
@@ -224,9 +242,39 @@ live. The bot names it when one of the site's pages is old.
   the words that tie a chat to a department.
 - Keep the checks in `check()`; they are what stops a made-up figure or an old ranking from reaching a
   U-branded page.
+- The employer box on page 1 ("Where U engineers work") isn't written by the model. Its wording is
+  `careers_html()` in `app/summary.py`; which employers it picks is `box()` in `app/careers.py`, with
+  `INDUSTRIES` (which career fair industries count as related to each department, using the fair lists' exact
+  labels), `SURVEY_GROUPS` and the counts `MAX_SURVEY`, `MAX_RELATED` and `MAX_EVERY`. ARCHITECTURE.md,
+  "Career data", explains the rules. Its tests use made-up employers only (`tests/test_careers.py`).
 - Use only official logo files and the brand colors; the research brief explains the logo rules.
 - Run `.venv/bin/python -m tests.test_summary`, then `.venv/bin/python -m evals.summaries` (about 3 cents) and
   open a few of the saved PDFs.
+
+### Refresh the career data (once a year)
+
+U Career Success refreshes its First Destination Survey dashboard once a year, and runs STEM career fairs
+every fall and spring. The files live only in `data/internal/` on the maintainer's computer (ARCHITECTURE.md,
+"Career data"); nothing here can rebuild them, so keep the originals somewhere safe.
+
+1. **Ask U Career Success for the survey results** for each engineering department, as the dashboard's
+   crosstab or Excel export rather than PDFs. Typing numbers in from PDFs is slow and easy to get wrong.
+2. **Update `data/internal/first-destination.json`**: `graduates` (the years surveyed), `refreshed` (the
+   dashboard's refresh date), the `note`, and each department's `employers` and `titles` rows, with counts
+   exactly as printed (`"<5"`, `"5-9"` or a number). Keep the department keys as they are; a new group needs
+   a key in `DEPARTMENTS` and a place in `SURVEY_GROUPS` (`app/careers.py`). Check every row against the
+   source a second time.
+3. **Add each new career fair workbook** to `data/internal/career-fairs/`, one sheet per fair named like
+   "Spring 2027". Keep the old workbooks: the box counts how many fairs each employer came to. If a new
+   industry label appears, decide whether it belongs in `INDUSTRIES`.
+4. **Run `.venv/bin/python -m app.sync careers`.** It prints how many departments, employers and terms it read,
+   and stops on a mistyped count or an unknown department.
+5. **Look at a PDF:** run the server, chat about a department or two, and download the summary. The local
+   server reads the new file without a restart.
+6. **Deploy the server** (`./deploy/deploy.sh server`); the image carries `data/careers.json`.
+
+The repository is public: never put the real employer names or figures in code, tests, evals, docs or commit
+messages.
 
 ### Change what counts as old, or who the bot names for current information
 
@@ -277,9 +325,11 @@ The hosted beta doesn't refresh itself; run `./deploy/deploy.sh server` afterwar
 
 ### Rebuild the index from scratch
 
-On a new computer, or when `data/` is lost or broken. Everything in `data/` is generated from the public sites,
-so nothing is lost for good. It needs internet access, and the requests are spaced 10 seconds apart per site, so
-it takes a while (the site build alone is about 15–25 minutes).
+On a new computer, or when `data/` is lost or broken. Everything in `data/` except `data/internal/` is generated
+from the public sites, so nothing else is lost for good. `data/internal/` holds the career data, which exists
+nowhere else in the project: copy it back from the maintainer's originals, then run `app.sync careers` (above).
+The rebuild needs internet access, and the requests are spaced 10 seconds apart per site, so it takes a while
+(the site build alone is about 15–25 minutes).
 
 ```bash
 .venv/bin/python -m app.sync build       # every page and news post of the 8 sites
@@ -312,6 +362,9 @@ After the pull request is merged, from `main`:
 - **`server` ships the index on your computer** (`data/docs.json`). An older copy than the last deploy's
   rolls the beta's content back, so refresh it first (above). Both commands refuse to run without that file,
   so on a new computer rebuild the index first, even to deploy only the pages.
+- **`server` also ships `data/careers.json`** and refuses to run without it. Run
+  `.venv/bin/python -m app.sync careers`; without the internal files it writes an empty one and the PDF
+  leaves the employer box out.
 
 [DEPLOY.md](DEPLOY.md) explains what each step does, how to read the server's logs and how to roll back.
 
@@ -341,6 +394,8 @@ it), then `./deploy/deploy.sh server`. Every tester is signed out and needs the 
   deadlines and requirements must come from a utah.edu page you've checked.
 - **Don't commit `.env` or anything in `data/`.** `.gitignore` already excludes them. The API key lives
   only in `.env` locally and in the host's secret settings.
+- **Don't copy internal career data anywhere in the repo.** The employer names and figures in
+  `data/internal/` and `data/careers.json` aren't public, and the repository is. Tests use made-up names.
 - **Don't speed up the crawler.** The 10-second delay is what the sites' `robots.txt` asks for, and some
   department sites share a server.
 - **Don't run the answer eval in a loop.** Each run costs money; one run per meaningful change is plenty.
