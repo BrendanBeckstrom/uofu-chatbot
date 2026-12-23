@@ -1,5 +1,5 @@
-"""The chat-summary PDF without an API key: what the checks keep, which pages become highlights, the PDF itself,
-and the /api/summary endpoint, with a scripted fake Claude.
+"""The chat-summary PDF without an API key: what the checks keep, which pages become highlights, the PDF itself
+with its employer box (made-up career data), and the /api/summary endpoint, with a scripted fake Claude.
 
 Run:  .venv/bin/python -m tests.test_summary
 """
@@ -22,9 +22,13 @@ from tests.fixtures import page
 
 _tmp = Path(tempfile.mkdtemp())
 config.USAGE_PATH = _tmp / "usage.jsonl"
+config.CAREERS_PATH = _tmp / "careers.json"  # made-up career data, written below; never the real file
 guard.spend = guard.SpendGuard(0, _tmp / "spend.json")
 
 RECENT = (date.today() - timedelta(days=40)).isoformat() + "T10:00:00"
+BOX = {"departments": [{"name": "Mechanical Engineering", "employers": ["Example Aerospace", "Big Rail", "Mid Motors"]}],
+       "fairs": {"kind": "related", "employers": ["Sample Robotics", "Lone Fair Energy"]},
+       "graduates": "bachelor's degree graduates of 2001-2003", "terms": ["Spring 2001", "Fall 2002"]}
 MECH = "https://www.mech.utah.edu"
 CAPSTONE = MECH + "/capstone/"
 TURNS = [
@@ -103,10 +107,11 @@ def main():
     scholarships = 1 + urls.index(config.SITE + "/scholarships")
     data = {
         "title": "Mechanical engineering at the U",
-        "overview": "You asked what mechanical engineering is like.",
+        "overview": "You asked what mechanical engineering is like. The average starting salary is $64,488.",
         "key_points": [
             {"text": "Seniors work in teams of 4-6 on a year-long design project.", "url": CAPSTONE},
-            {"text": "The $64,488 starting salary is from 2023 and may be out of date.", "url": "https://evil.example/x"},
+            {"text": "Seniors spend a year on a design project.", "url": "https://evil.example/x"},
+            {"text": "The $64,488 starting salary is from 2023 and may be out of date.", "url": ""},
             {"text": "Graduates earn $120,000.", "url": ""},
         ],
         "next_steps": [{"text": "Call the Mechanical Engineering office at 801-581-6441.", "url": ""}],
@@ -128,7 +133,12 @@ def main():
         ],
     }
     out = S.check(data, turns, pages)
-    assert [k["text"][:8] for k in out["key_points"]] == ["Seniors ", "The $64,"], out["key_points"]
+    assert [k["text"][:8] for k in out["key_points"]] == ["Seniors ", "Seniors "], out["key_points"]
+    assert out["overview"] == "You asked what mechanical engineering is like.", "pay is cut from the overview too"
+    for kept in ("Apply for a paid internship.", "Pay tuition by August.", "Students earn 3 credits.", "UROP pays students."):
+        assert not S.PAY_RE.search(kept), kept
+    for cut in ("The average salary is $70,000.", "Graduates earn about $70,000.", "Median pay is high."):
+        assert S.PAY_RE.search(cut), cut
     assert out["key_points"][0]["url"] == CAPSTONE and out["key_points"][1]["url"] == "", "only links the chat gave"
     assert [h["heading"] for h in out["highlights"]] == ["Walking robots", "Scholarships", "Robots", "Dated"], \
         "the page's own date counts as part of the page"
@@ -145,7 +155,7 @@ def main():
         "a name from another page (an award) drops the highlight"
     assert S.dated_ranking(f"Ranked 38th by U.S. News in {date.today().year}")
     assert not S.dated_ranking("No. 82 in the world (2010)")
-    print("✓ checks drop made-up figures, outside links, undated rankings and comparisons with other schools")
+    print("✓ checks drop made-up figures, outside links, undated rankings, graduates' pay and comparisons with other schools")
 
     # ---- the PDF ---------------------------------------------------------------------------------
     out["titles"] = {CAPSTONE: "Capstone Senior Design"}
@@ -165,6 +175,36 @@ def main():
     assert "About the Price College" not in no_highlights
     print("✓ the PDF renders, accessible; cards link with their call to action; no highlights means no About section")
 
+    # ---- the employer box ------------------------------------------------------------------------
+    assert "Where U engineers work" not in page_html, "no career data, no box"
+    boxed = S.page_html({**out, "careers": BOX}, date.today())
+    assert boxed.index("Next steps") < boxed.index("Where U engineers work") < boxed.index("About the Price College")
+    assert "recent graduates went to work at Example Aerospace, Big Rail and Mid Motors." in boxed
+    assert "employers in related fields include Sample Robotics and Lone Fair Energy." in boxed
+    assert ("its survey of bachelor's degree graduates of 2001-2003 and its STEM career fair lists, Spring 2001 to "
+            "Fall 2002.") in boxed.replace("&#x27;", "'"), "the footnote's years and terms come from the data"
+    assert '<a href="https://careers.utah.edu/events/">' in boxed and "in Utah" not in boxed
+    fairs_only = S.page_html({**out, "careers": {**BOX, "departments": [], "graduates": "",
+                                                 "fairs": {"kind": "every", "employers": ["Widget Bridges"]}}},
+                             date.today())
+    assert "Where U engineers work" not in fairs_only and "Career fair employers" in fairs_only
+    assert "came to every U STEM career fair from Spring 2001 to Fall 2002 include Widget Bridges." in fairs_only
+    assert "survey" not in fairs_only[fairs_only.index("Career fair employers"):], "no survey line, no survey credit"
+
+    pdf = S.render({**six, "careers": BOX})
+    pages = PdfReader(io.BytesIO(pdf)).pages
+    assert len(pages) == 2 and "Where U engineers work" in pages[0].extract_text(), \
+        "the box ends page 1; the highlights keep a page of their own"
+    long_points = [{"text": "Seniors work in teams of 4-6 on a year-long design project with a company sponsor "
+                            "that meets with the team every few weeks. " * 3, "url": ""}] * 6
+    long = {**out, "key_points": long_points, "next_steps": out["next_steps"] * 3, "careers": BOX}
+    pages = PdfReader(io.BytesIO(S.render({**long, "highlights": []}))).pages
+    assert len(pages) == 2 and "Where U engineers work" in pages[1].extract_text(), "the box moves whole to page 2"
+    pages = PdfReader(io.BytesIO(S.render(long))).pages
+    assert len(pages) == 2 and "More worth knowing" in pages[1].extract_text(), \
+        "when the summary spills onto page 2, the highlights fit under it there rather than start page 3"
+    print("✓ the employer box sits between the next steps and the highlights, worded from the data")
+
     # ---- the endpoint ----------------------------------------------------------------------------
     from app import server
     server.syncer.maybe_sync = lambda: False
@@ -181,9 +221,15 @@ def main():
     fake = FakeClient(data)
     server.engine.client = fake
     guard.summary_limiter.hits.clear()
+    config.CAREERS_PATH.write_text(json.dumps({"built": "2004-01-01", "fairs": None, "survey": {
+        "source": "Example Survey", "graduates": "graduates of 2001-2003", "refreshed": "2004-01-01",
+        "departments": {"mechanical": {"titles": [], "employers": [
+            {"name": "Example Aerospace Co.", "low": 12, "count": "12"}]}}}}))
     r = client.post("/api/summary", json={"session_id": sess.id}, headers=headers)
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf", (r.status_code, r.text[:200])
     assert r.content.startswith(b"%PDF") and "attachment" in r.headers["content-disposition"]
+    first = PdfReader(io.BytesIO(r.content)).pages[0].extract_text()
+    assert "went to work at Example Aerospace." in " ".join(first.split()), "career data is read when the PDF is made"
     sent = fake.requests[0]["messages"][0]["content"]
     assert "cake" not in sent and "<college_pages>" in sent, "declined turns never reach the model"
     assert guard.spend.spent > 0, "the call counts toward the daily budget"

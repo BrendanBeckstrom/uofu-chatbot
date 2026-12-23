@@ -17,7 +17,8 @@ Where to read:
 ```bash
 .venv/bin/uvicorn app.server:app --reload --port 8000   # run locally (single process only)
 .venv/bin/python -m app.sync build | update | reconcile | documents | schedule | campus | status
-.venv/bin/python -m tests.test_chat_loop                 # these eight are free and offline; run before every PR
+.venv/bin/python -m app.sync careers                    # data/internal/ -> data/careers.json, for the summary PDF
+.venv/bin/python -m tests.test_chat_loop                 # these nine are free and offline; run before every PR
 .venv/bin/python -m tests.test_documents
 .venv/bin/python -m tests.test_sync
 .venv/bin/python -m tests.test_schedule
@@ -25,6 +26,7 @@ Where to read:
 .venv/bin/python -m tests.test_guard
 .venv/bin/python -m tests.test_analytics
 .venv/bin/python -m tests.test_summary                    # the chat-summary PDF; needs Pango (brew install pango)
+.venv/bin/python -m tests.test_careers
 .venv/bin/python -m app.analytics --days 7              # usage report: people, questions, topics, gaps
 .venv/bin/python -m evals.run selftest                   # free; checks the eval graders
 .venv/bin/python -m evals.run retrieval                  # free; needs the local index
@@ -61,6 +63,9 @@ Where to read:
 - **Deploying changes what testers see.** Run `deploy/deploy.sh` only when asked, from merged code.
   `deploy/secrets.sh` is for the maintainer to run in their own terminal; never read or print secrets.
 - **Never commit** `.env` or `data/`. The API key exists only in `.env` and the host's secret settings.
+- **The repo is public; internal college data stays out of it.** The career data in `data/internal/` and
+  `data/careers.json` (employer names, counts, pay from U Career Success) never goes in git, tests, evals,
+  docs, comments or commit messages. Tests use made-up names like "Example Aerospace Co."
 - **Model:** `claude-haiku-5-5` unless the maintainers decide otherwise. A model change needs a `PRICES`
   entry in `app/pricing.py` and an answer-eval run.
 - **Beta-only settings are deliberate.** The beta password, the combined rate limit, the $5 daily cap and the
@@ -91,7 +96,8 @@ Where to read:
 - Cloud Run pauses the CPU once a response ends. Firestore writes are queued on a thread and flushed
   (`records.flush()`) before each response closes; keep that when adding endpoints that write records.
 - `.gcloudignore` decides what's uploaded to Cloud Build. It must keep excluding `.env` and everything in
-  `data/` except `docs.json`. Check with `gcloud meta list-files-for-upload .`.
+  `data/` except `docs.json` and `careers.json` (never `data/internal/`). Check with
+  `gcloud meta list-files-for-upload .`.
 - Automatic content checks (`AUTO_SYNC`) need all of `data/`, not just `docs.json`. With only `docs.json`
   the server never checks for edits. With `sync_state.json` but no `raw/`, the PDF refresh drops every PDF
   (docs/ARCHITECTURE.md, "Keeping content current on a server").

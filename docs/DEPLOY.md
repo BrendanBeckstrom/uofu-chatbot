@@ -9,8 +9,8 @@ settings exist only for internal testing; [GOING_LIVE.md](GOING_LIVE.md) lists t
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Pages | Firebase Hosting, https://uofuchatbot.web.app | The login page (`web/login.html`), the start-up screen (`web/wake.js`), the demo page and the widget. Static files only. |
-| Server | Cloud Run, service `price-assistant` in `us-central1` | The same FastAPI app as locally (`app/`), built from the `Dockerfile` with the search index (`data/docs.json`) inside. |
-| Logs | Firestore, `(default)` database in `us-central1` | One record per question and per thumbs up/down, and the day's spend (`app/records.py`). |
+| Server | Cloud Run, service `price-assistant` in `us-central1` | The same FastAPI app as locally (`app/`), built from the `Dockerfile` with the search index (`data/docs.json`) and the summary PDF's career data (`data/careers.json`) inside. |
+| Logs | Firestore, `(default)` database in `us-central1` | One record per question, per thumbs up/down and per feedback-popup reply, and the day's spend (`app/records.py`). |
 | Secrets | Secret Manager | `anthropic-api-key`, `chat-token-secret` (signs browser tokens) and `beta-password`. |
 
 The pages call the Cloud Run server directly, not through Firebase Hosting. Hosting cuts off any request
@@ -75,6 +75,12 @@ The script uses whichever Google login `gcloud` and `firebase` are signed in wit
 .venv/bin/python -m app.sync documents   # handbooks, plans, flowcharts
 ./deploy/deploy.sh server
 ```
+
+**Career data:** the image also carries `data/careers.json`, the employer lists the summary PDF shows. It's
+built on your computer from internal files that aren't in git (ARCHITECTURE.md, "Career data"), and
+`deploy.sh server` stops with a message if it's missing: run `.venv/bin/python -m app.sync careers` first.
+Without the internal files that command still writes an empty file, and the PDF leaves the box out. The
+yearly refresh is in MAKING_CHANGES.md, "Refresh the career data".
 
 **If something's wrong:** the server's logs are at
 https://console.cloud.google.com/run/detail/us-central1/price-assistant/logs?project=uofuchatbot, or run

@@ -54,7 +54,7 @@ before the public can reach it.
 | **Memory can be run out.** `/api/token` reads the whole request body before checking its size; the reviewer confirmed a 300 MB body was accepted. The limiters' key cap (`MAX_KEYS`) isn't enforced, and the page and calendar caches never drop entries. | A crash restarts the server; it only resets limits, open chats and spend reservations. | Cap the token body while reading; make `MAX_KEYS` drop the oldest keys; give the caches a size limit. |
 | **The chat-summary PDF keeps any link an answer contained** (see below). | A bad link would first have to get into an answer, and only testers download PDFs. | Run `allowed_url()` in `check()`, or keep only links the session actually read. |
 | **Conversations aren't tied to their browser token,** and `/api/reset` needs no token. | Misuse needs a leaked 128-bit session ID. | Reject a token that doesn't match the session's user; require one on reset. |
-| **Privacy gaps.** Redaction misses forms like "u 1234567" and "U-1234567", and names. A crisis message the gate misses, or that arrives while the gate is failing, is logged in full. Feedback stores the question and answer text the browser sends. | It's a beta: testers are told chats are saved and asked to leave out personal details. The university's privacy review comes with going live. | Wider patterns; don't log turns whose answer is the crisis reply; store feedback by question ID only. |
+| **Privacy gaps.** Redaction misses forms like "u 1234567" and "U-1234567", and names. A crisis message the gate misses, or that arrives while the gate is failing, is logged in full. Feedback stores the question and answer text the browser sends. The feedback popup's optional comment is free text, redacted the same way, so it has the same gaps. | It's a beta: testers are told chats are saved and asked to leave out personal details. The popup also asks people not to include personal information. The university's privacy review comes with going live. | Wider patterns; don't log turns whose answer is the crisis reply; store feedback by question ID only. |
 | **Small crashes.** A URL with a bad port raises in the source list, which ends the answer stream. A non-ASCII token header returns a 500. | They only affect the request that triggers them. | Catch the `ValueError` and the `TypeError`. |
 
 ### Links in the chat-summary PDF
@@ -99,6 +99,11 @@ Each depends on something we don't know yet. Keep the current behavior until it'
 - **Crisis reply wording** (`CRISIS` in `app/scope.py`, and the support card in the widget's Contact tab) needs
   sign-off from the University Counseling Center.
 - **Accessibility review** of the widget as embedded (WCAG 2.1 AA).
+- **Employer names in the summary PDF.** Since December 2026 the PDF's "Where U engineers work" box names
+  employers from U Career Success's First Destination Survey and its STEM career fair lists (ARCHITECTURE.md,
+  "Career data"). The survey PDFs the college received are stamped "Internal Use Only". The maintainer
+  confirmed with their college contact on 2026-12-23 that showing the names is fine. Pay isn't shown anywhere
+  in the PDF: the survey covers too few graduates to stand for a major. Revisit only with better data.
 
 ### Things that will go stale
 
@@ -113,6 +118,9 @@ stale and need re-checking each semester:
 - the campus office pages (`CAMPUS_PAGES` in `app/documents.py`) and the list of campus sites (`SITES` in
   `app/campus.py`): sites move (telerobotics.utah.edu now redirects to mmrobotics.mech.utah.edu) or close
 - the eval answers, each dated by its `as_of` field (`evals/questions.json`)
+- the career data behind the summary PDF's employer box (`data/internal/`), refreshed once a year when U
+  Career Success updates its survey, plus each semester's career fair list (MAKING_CHANGES.md, "Refresh the
+  career data")
 
 ## The college website (checked November 11, 2026)
 
@@ -256,6 +264,12 @@ Grouped by who can answer them.
 - Does the public widget need a notice? Its footer ("AI can make mistakes; check the linked pages. Please don't
   share personal info like your uNID or grades.") was removed in December 2026. Only the beta's welcome
   message still asks people not to include personal information, and it shows only when a password is required.
+
+**Career data** (U Career Success)
+- Is "From U Career Success: its survey of … and its STEM career fair
+  lists" the credit they want?
+- Can they send the survey results each year as the dashboard's crosstab or Excel export, by department,
+  rather than PDFs?
 
 **Pilot and launch**
 - One page, ambassadors only, or a fixed time window? What counts as success, and who signs off?

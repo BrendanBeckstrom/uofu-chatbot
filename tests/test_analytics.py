@@ -4,6 +4,8 @@
 Run:  .venv/bin/python -m tests.test_analytics
 """
 
+import contextlib
+import io
 import json
 import operator
 import tempfile
@@ -58,15 +60,48 @@ def main():
         {"question": "eval traffic has no user", "gate": "in_scope", "seconds": 3, "cost_usd": 0.002},
     ]
     config.USAGE_PATH.write_text("".join(json.dumps({"ts": f"{today}T10:00:00", **r}) + "\n" for r in rows))
-    config.FEEDBACK_PATH.write_text(json.dumps({"ts": f"{today}T10:05:00", "rating": 1}) + "\n")
+    feedback = [
+        {"rating": 1, "ts": "10:05:00"},  # an old record without a user or question ID counts on its own
+        # a thumbs down, then the popup's details for the same answer: one down
+        {"user": "a", "question_id": "q_1", "rating": -1, "ts": "10:06:00"},
+        {"user": "a", "question_id": "q_1", "rating": -1, "ts": "10:06:40", "reasons": ["wrong", "link"],
+         "comment": "The handbook link goes to a missing page.", "question": "How do I apply?"},
+        # a thumbs up taken back: not counted
+        {"user": "b", "question_id": "q_2", "rating": 1, "ts": "10:07:00"},
+        {"user": "b", "question_id": "q_2", "rating": 0, "ts": "10:07:05"},
+        # details in the same second as the rating, stored first: the details still count
+        {"user": "b", "question_id": "q_3", "rating": 1, "ts": "10:08:00", "reasons": ["clear"],
+         "comment": "Short and clear.", "question": "When is the BME seminar?"},
+        {"user": "b", "question_id": "q_3", "rating": 1, "ts": "10:08:00"},
+        # a search-only answer has no question ID: grouped by session and question instead
+        {"user": "c", "session_id": "abcd1234", "question": "Where is tutoring?", "rating": -1, "ts": "10:09:00"},
+        {"user": "c", "session_id": "abcd1234", "question": "Where is tutoring?", "rating": -1, "ts": "10:09:00",
+         "reasons": ["outdated"]},
+    ]
+    feedback = [{**f, "id": f"f_{i}", "ts": f"{today}T{f['ts']}"} for i, f in enumerate(feedback)]
+    feedback[0].pop("id")
+    config.FEEDBACK_PATH.write_text("".join(json.dumps(f) + "\n" for f in feedback))
 
     r = analytics.report(7)
     assert r["people"] == 3 and r["questions"] == 4 and r["errors"] == 1, r
     assert r["declined"] == {"out_of_scope": 1} and r["content_gaps"] == 1
     assert r["topics"]["admissions"] == 2 and r["top_questions"][0] == ("how do i apply", 2)
-    assert r["feedback"] == {"up": 1, "down": 0} and r["daily"][today] == {"people": 3, "questions": 4, "errors": 1}
+    assert r["daily"][today] == {"people": 3, "questions": 4, "errors": 1}
     assert r["recent_gaps"] == ["When is the BME seminar?"]
-    print("✓ report: people, questions, errors, declines, gaps, topics and feedback; script traffic left out")
+    print("✓ report: people, questions, errors, declines, gaps and topics; script traffic left out")
+
+    assert r["feedback"] == {"up": 2, "down": 2, "reasons": {"up": {"clear": 1},
+                                                             "down": {"wrong": 1, "link": 1, "outdated": 1}}}, r["feedback"]
+    assert [(c["rating"], c["comment"], c["question"]) for c in r["recent_comments"]] == [
+        (-1, "The handbook link goes to a missing page.", "How do I apply?"),
+        (1, "Short and clear.", "When is the BME seminar?")]
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        analytics._print(r)
+    printed = out.getvalue()
+    assert "2 up, 2 down" in printed and "What went wrong: wrong 1, link 1, outdated 1" in printed, printed
+    assert "[down] The handbook link goes to a missing page." in printed and "about: How do I apply?" in printed
+    print("✓ feedback: each person's latest rating per answer counts once; reasons tallied; comments listed")
 
     from_files = r
     fs = records.Firestore(client=FakeFirestore())
@@ -75,7 +110,8 @@ def main():
         for row in rows:
             fs.save("question", {"id": records.new_id("q"), "ts": f"{today}T10:00:00", **row})
         fs.save("question", {"id": "q_old", "ts": "2020-01-01T10:00:00", "user": "z", "question": "old"})
-        fs.save("feedback", {"id": "f_1", "ts": f"{today}T10:05:00", "rating": 1})
+        for i, f in enumerate(feedback):
+            fs.save("feedback", {"id": f"f_{i}", **f})
         fs.flush()
         stored = fs.db.data["questions"]
         assert len(stored) == len(rows) + 1 and all(d["expire_at"] > datetime.now(timezone.utc) for d in stored.values())

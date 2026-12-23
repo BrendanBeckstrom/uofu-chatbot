@@ -9,6 +9,7 @@
     python -m app.sync schedule              # the University class schedule for engineering students' subjects
     python -m app.sync schedule --offline    # rebuild its documents from data/raw/schedule.json
     python -m app.sync campus [--site HOST]  # campus office, lab and center sites (app/campus.py)
+    python -m app.sync careers               # career data for the summary PDF: data/internal/ -> data/careers.json
     python -m app.sync status
 
 While the server runs, the same update happens automatically in the background when a question
@@ -20,12 +21,13 @@ import asyncio
 import html
 import json
 import time
+import zipfile
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 import httpx
 
-from . import campus, config
+from . import campus, careers, config
 from .documents import CAMPUS, DocumentSync
 from .extract import rendered_page, rest_content_to_text
 from .schedule import SITE as SCHEDULE, ScheduleSync
@@ -421,11 +423,19 @@ async def _cli(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["build", "update", "reconcile", "documents", "schedule", "campus", "status"])
+    ap.add_argument("cmd", choices=["build", "update", "reconcile", "documents", "schedule", "campus", "careers",
+                                    "status"])
     ap.add_argument("--site", nargs="*", help=f"subset of: {' '.join(config.SITES)} (campus: hosts in app/campus.py)")
     ap.add_argument("--offline", action="store_true", help="build, documents, schedule, campus: use saved raw data, no network")
     ap.add_argument("--no-render", action="store_true", help="build: skip reading thin pages' HTML")
-    asyncio.run(_cli(ap.parse_args()))
+    args = ap.parse_args()
+    if args.cmd == "careers":  # local files only: no index, no network
+        try:
+            careers.build()
+        except (ValueError, KeyError, OSError, zipfile.BadZipFile) as e:
+            raise SystemExit(f"[careers] {type(e).__name__}: {e}")
+        return
+    asyncio.run(_cli(args))
 
 
 if __name__ == "__main__":

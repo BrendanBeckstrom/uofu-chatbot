@@ -70,6 +70,7 @@ shared password; [DEPLOY.md](DEPLOY.md) covers that setup.
       thumbs up or down points at it.
 4. **Widget** shows what the bot is doing ("Searching…", "Reading…"), then renders the streamed answer (only
    utah.edu links are clickable), source chips (dated only when a page is over 2 years old), and thumbs up/down.
+   A thumb opens an optional popup asking what went wrong or what was good ("The feedback popup").
 
 ## Where the knowledge comes from
 
@@ -313,8 +314,9 @@ The widget's header has a download icon ("Download PDF summary"). It's greyed ou
 tooltip, until the chat has an answer. While the PDF is made, a spinning ring takes the icon's place (it
 pulses instead for people who turn off animations) and a status line shows under the header; a check mark
 shows for two seconds once it's saved. The
-visitor gets a branded take-home page: an AI summary of their chat on top, then "About the Price College",
-highlights picked for what they talked about.
+visitor gets a branded take-home page: an AI summary of their chat on top, a "Where U engineers work" box
+built in code from U Career Success data ("Career data" below), then "About the Price College", highlights
+picked for what they talked about.
 
 1. **The chat comes from the server**, not the browser: the session's own question-and-answer pairs. A
    transcript sent by the browser could be edited to make a U-branded PDF say anything. Only the browser that
@@ -343,21 +345,99 @@ highlights picked for what they talked about.
    - Links are kept only if the chat gave them. They can be from any site: unlike the widget, there's no
      utah.edu check yet ([GOING_LIVE.md](GOING_LIVE.md#links-in-the-chat-summary-pdf)).
    - Comparisons with other schools are dropped.
+   - Anything about salaries or graduates' pay is dropped (`PAY_RE`), even when the chat gave it. The chat still
+     answers pay questions from the public sites, with their dates.
    - A ranking needs a year from the last 2 years, because pages updated this year still quote 2010 rankings.
    - A big figure the page doesn't show is removed and the highlight kept.
    - A money figure is shown the way the page writes it ("$30 million"), and amounts under $1,000 stay in the
      text.
    - A page's date counts as part of the page ("in 2025" from a 2025 post).
-5. **WeasyPrint** turns an HTML template into a tagged PDF/UA-1 file screen readers can follow. It uses the
+5. **The employer box ends page 1** (`careers_html()`), after the next steps. `build()` adds it as
+   `summary["careers"]` from `careers.box()` with the same departments the highlights use, reading
+   `data/careers.json` each time; the model never sees or writes it. Without that file the box is left out.
+6. **WeasyPrint** turns an HTML template into a tagged PDF/UA-1 file screen readers can follow. It uses the
    college's official logo file (`app/assets/`, unmodified from price.utah.edu), Utah Red with black and Zion
    Cinder Cone gray, and Source Sans 3, the face the brand site links for Myriad Pro (OFL, in
    `app/assets/fonts/`). The header shows the date it was made, and the highlights get a page of their own
    with no dates on the cards: three rows of two, each card two or three sentences. If long cards would
-   spill onto another page, `render()` makes the cards smaller, then drops the last ones (keeping four). The PDF no longer has an "unofficial, written by AI" footer
+   spill onto another page, `render()` makes the cards smaller, then drops the last ones (keeping four). When
+   the summary itself runs past page 1 (a long chat; the employer box moves whole, never split), `render()`
+   first tries the same steps with the highlights under it on that page, so the page isn't left mostly empty.
+   The PDF no longer has an "unofficial, written by AI" footer
    ([GOING_LIVE.md](GOING_LIVE.md) lists who decides that).
 
 The PDF isn't stored; a second download of the same chat reuses it. `python -m evals.summaries` runs six
 real two-question chats and grades their summaries (about 3 cents; the PDFs are saved for a look).
+
+## Career data (`app/careers.py`)
+
+The summary PDF names employers where the college's recent graduates went to work, and employers that came to
+the U's STEM career fairs. Both lists come from U Career Success and aren't on any public utah.edu page, so
+they aren't in the search index and the chat doesn't use them. Only the PDF's box does.
+
+**The sources** are in `data/internal/`. Like the rest of `data/` they're git-ignored, but they can't be rebuilt
+from the public sites: the maintainer keeps the originals.
+
+- `first-destination.json`: U Career Success's First Destination Survey results for each department, typed in
+  by hand from the dashboard's per-department PDFs (kept next to it in `first-destination/`). It has `source`,
+  `graduates` (who was surveyed, as the PDF's footnote prints it), `refreshed`, a free-text `note`, and
+  `departments` keyed by the survey's own groups: `biomedical`, `chemical`, `civil`, `computer engineering`,
+  `computing`, `electrical and computer`, `materials`, `mechanical`. Each has `employers` and `titles` as
+  `[name, count, pay]` rows. Counts are written as the dashboard prints them: `"<5"` (2 to 4, since a row
+  needs at least two graduates), `"5-9"`, or a number of 10 or more. Pay is in thousands of dollars.
+- `career-fairs/*.xlsx`: the employer lists of the STEM career fairs, one sheet per fair named by term
+  ("Fall 2025"), with "Employer Name" and "Employer Industry" columns. A title row above the header is fine;
+  other sheets are skipped. They're read with the standard library, no spreadsheet package.
+
+**`python -m app.sync careers`** checks both and writes `data/careers.json`: the survey's rows sorted by count
+(never by pay), and each fair employer once, with the terms it came to and its newest spelling and industry.
+An employer is matched across terms and lists without its legal suffix ("Example Aerospace, Inc." and
+"Example Aerospace Co." are one). A mistyped count, a bad row or an unknown department stops it with a message
+naming the row. If an input is missing, it still writes a valid file without that part, so someone without the
+internal files can deploy; the box is then shorter or left out.
+
+**Never in git.** The repository is public, and the survey PDFs are stamped "Internal Use Only". The real names
+and figures stay in `data/internal/` and `data/careers.json`; tests use made-up employers. The college has said the
+PDF may show the employer names; it shows no figures.
+
+**What the box shows** (`careers.box()`), for the chat's departments as `summary.departments()` finds them (up
+to three):
+
+1. A line per department with survey employers: "recent graduates went to work at …", up to 6, most reported
+   first, then alphabetical. Electrical & Computer Engineering merges the survey's `electrical and computer`
+   and `computer engineering` groups, counting an employer in both once. A group with no employer rows gets no
+   line. No pay, counts or job titles: the survey covers only a small part of each
+   graduating class, so its averages aren't shown, and `app.sync careers` leaves pay out of `careers.json`.
+2. One line of career fair employers in related fields, up to 8: those whose industry is in `INDUSTRIES` for
+   any of the chat's departments, the ones at the most fairs first. Departments take
+   turns, so one can't fill the line. Employers already named above are skipped, including a name that starts with the other's words ("Example" and "Example Health").
+3. With no department, or nothing related: employers that came to every fair in the lists, alphabetical, up
+   to 10. If fewer than 4 came to every one, the ones that came most often, worded that way.
+4. A gray footnote: the sources, with the survey's `graduates` and the first and last fair terms taken from the
+   data; that these are examples, not a complete list or a promise of a job, and that graduates apply to
+   employers anywhere; and a link to [careers.utah.edu/events](https://careers.utah.edu/events/). It doesn't
+   say the employers are in Utah: the lists include employers based elsewhere, and the survey's results
+   weren't limited to one location.
+
+The heading is "Where U engineers work", or "Career fair employers" when no survey line is shown. Names lose
+their legal suffixes for reading ("Example Aerospace Co." prints as "Example Aerospace", but "Smith & Company"
+stays whole), "University of …" gets a "the", and a list with a comma inside a name uses semicolons.
+
+`INDUSTRIES` uses the fair lists' own industry labels:
+
+| Department | Related industries |
+| --- | --- |
+| Mechanical | Aerospace, Defense, Manufacturing, Automotive, Energy |
+| Biomedical | Medical Devices, Biotech & Life Sciences, Healthcare, Pharmaceuticals |
+| Chemical | Oil & Gas, Manufacturing, Food & Beverage, CPG - Consumer Packaged Goods, Pharmaceuticals, Natural Resources, Energy |
+| Civil & Environmental | Civil Engineering, Construction, Engineering & Construction, Environmental Services, Architecture and Planning |
+| Electrical & Computer | Electronic & Computer Hardware, Utilities and Renewable Energy, Defense, Aerospace, Energy |
+| Materials | Manufacturing, Natural Resources, Electronic & Computer Hardware, Aerospace |
+| Computing | Internet & Software, Information Technology, Electronic & Computer Hardware, Financial Services, Investment Banking |
+
+A new label in next year's lists matches no department until it's added here. `data/careers.json` is read each
+time a PDF is made, so a local server picks up a rebuilt file without a restart. The hosted server's image
+includes it ([DEPLOY.md](DEPLOY.md)).
 
 ## Usage records (`app/records.py`) and statistics (`app/analytics.py`)
 
@@ -372,8 +452,9 @@ Every answer, decline and error saves one question record:
 - whether the answer admitted it couldn't find something (`gap`)
 - seconds, tokens, cost and the app version
 
-Thumbs up and down save a feedback record that points at its question. Messages the scope gate labels
-`crisis` are never stored.
+Thumbs up and down save a feedback record that points at its question. The optional popup that follows
+saves a second record with the visitor's reasons and comment ("The feedback popup" below). Messages the
+scope gate labels `crisis` are never stored.
 
 The fields:
 - **Question records:**
@@ -382,8 +463,12 @@ The fields:
   - `outcome`, `topic`, `gate`, `gap`, `error`
   - `seconds`, `cost_usd`, `model`, `version`, and token counts (`input`, `output`, `cache_read`,
     `cache_write`, `calls`)
-- **Feedback records:** `id`, `ts`, `day`, `user`, `question_id`, `rating`, `comment`, and copies of the
-  question and answer.
+- **Feedback records:**
+  - `id`, `ts`, `day`, `user`, `session_id` (its first 8 characters), `question_id`
+  - `rating`: 1, -1, or 0 when the visitor takes a rating back
+  - `reasons`: the popup's reason ids, an empty list on a plain rating
+  - `comment`: the popup's free text, redacted, at most 1,000 characters (the widget allows 500)
+  - redacted copies of the question and answer
 - In Firestore, each record also gets `expire_at`, and a TTL policy deletes it after `LOG_RETENTION_DAYS` (90).
 
 Where the records go depends on `LOG_BACKEND`:
@@ -397,6 +482,70 @@ Firestore writes run on a background thread so they never slow an answer. The se
 rate, topics, the most-asked questions, and recent questions it couldn't fully answer (content to add or
 surface on the site). `--firestore` reads the hosted beta's records, and `--json` gives the same numbers
 for a dashboard. Eval runs log to their own results folder, so they don't count as visitors.
+
+The feedback part of the report counts each person's latest rating of each answer (`latest_ratings()`:
+records grouped by `user` and `question_id`, the newest wins). A rating, a change of mind and the popup's
+details are separate records, so counting every record would count one answer two or three times. When a
+rating and its details share a second (`ts` has no fractions), the record with details wins.
+Search-only answers (no API key, or the daily budget is spent) send no `question_id`, so their records are
+grouped by `session_id` and question instead. A record with neither counts on its own. The reasons are
+tallied from those latest records, split into
+"what went wrong" and "what they liked". The 10 most recent comments are listed with their rating and
+question, from every record, so a comment still shows if the person later changed the rating.
+
+### The feedback popup (`web/widget.js`, `POST /api/feedback`)
+
+1. **Rating.** A thumb click saves the rating straight away, so it's kept even if the visitor then closes the
+   widget. Clicking the pressed thumb again takes the rating back (rating 0) and opens nothing.
+2. **The popup.** A new 👍 or 👎 opens a small popup over the chat panel, not the host page: a dimmed backdrop
+   and a centered card, or a sheet at the bottom on phones.
+   - Thumbs down asks "What went wrong?", thumbs up "What did you like?", both with "Optional. Pick any that
+     fit." and toggle chips for reasons (below).
+   - An optional text box, "Tell us more (optional)", takes up to 500 characters, with a count and the hint
+     "Don't include personal information, like your uNID, grades or contact details."
+3. **Send or close.**
+   - "Send feedback" is enabled once a chip is picked or the box has text. It posts a second feedback record
+     with the same question fields plus `reasons` and `comment`.
+   - Sending closes the popup, and "Thanks. Your feedback helps us improve the assistant." shows beside that
+     answer's buttons for about 4 seconds, announced through a polite live region. A network error is
+     ignored; the visitor isn't asked again.
+   - Skip, ×, Escape or a click on the backdrop closes it without sending anything more.
+   - The message saves `feedbackSent` once details go out. A new rating clears it, and can open the popup
+     again.
+
+The reasons, with the id the server stores:
+
+| Thumbs down | id | Thumbs up | id |
+| --- | --- | --- | --- |
+| Wrong information | `wrong` | Accurate | `accurate` |
+| Out of date | `outdated` | Answered my question | `answered` |
+| Didn't answer my question | `unanswered` | Useful links | `links` |
+| Missing or broken link | `link` | Easy to understand | `clear` |
+| Too long or confusing | `long` | | |
+| Offensive or unsafe | `unsafe` | | |
+
+The labels are `FEEDBACK` in `web/widget.js`. The ids are `FEEDBACK_REASONS` in `app/server.py`, which keeps
+only the ids listed for the record's own rating. It drops unknown ids and repeats, and keeps at most 10.
+`FEEDBACK_LIMITS` allows 40 requests a day per browser: 20 ratings, since a rating and its details are two
+requests. It's per browser, not per IP, so people sharing campus Wi-Fi don't use up each other's.
+
+Accessibility follows the
+[W3C APG dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/):
+- The card is `role="dialog"`, labelled by its heading, and focus moves to the heading when it opens.
+- Tab and Shift+Tab wrap inside it, and Escape closes it.
+- Focus goes back to the thumb that opened it.
+- The rest of the panel is `inert` while it's open.
+- It isn't `aria-modal`, because the host page stays usable.
+- Chips are buttons with `aria-pressed` and show a check mark when picked, so their state doesn't rely on
+  color alone.
+
+The design comes from research into how other sites collect feedback:
+- **AWS Cloudscape's generative-AI chat feedback pattern:** the thumb vote is kept apart from an optional,
+  dismissible form with categories and notes.
+- **GOV.UK's feedback pages:** "What went wrong?", text areas because single-line fields were too small, a
+  warning not to include personal information, and a thank-you.
+- **NN/g's user-feedback guidelines:** keep it optional and short, don't make a thumbs down feel like the
+  visitor's fault, say how feedback is used, and cap the open field.
 
 ## Protections (`app/guard.py`, `app/scope.py`, `app/live.py`)
 
@@ -453,7 +602,7 @@ cap spending. The numbers are settings in `app/config.py`. Some are sized for th
 | New tokens per IP | 60/hour | `TOKEN_ISSUE_LIMITS` |
 | Wrong beta passwords per IP | 10 per 10 minutes | `LOGIN_LIMITS` |
 | Answers in progress | 1 per browser, 8 total | `MAX_CONCURRENT_PER_CLIENT`, `MAX_CONCURRENT_ANSWERS` |
-| Search, events, feedback | 20/min; 60/min; 5/min and 50/day, per IP | `SEARCH_LIMITS`, `EVENTS_LIMITS`, `FEEDBACK_LIMITS` |
+| Search, events, feedback | 20/min per IP; 60/min per IP; 40/day per browser | `SEARCH_LIMITS`, `EVENTS_LIMITS`, `FEEDBACK_LIMITS` |
 | Chat-summary PDFs | 3 per 10 minutes, 10/day per browser | `SUMMARY_LIMITS` |
 | Message and request size | 1,000 characters, 16 KB | `MAX_MESSAGE_CHARS`, `MAX_BODY_BYTES` |
 | Time per answer | 90 seconds; 30 per model call, with 1 retry | `app/server.py`, `app/chat.py` |
@@ -504,11 +653,15 @@ but never writes to it, so it doesn't affect answers. [SITE_AUDIT.md](SITE_AUDIT
 
 ## Data files
 
-Everything in `data/` is generated and git-ignored. It's safe to delete; rebuild it with the steps in
-[MAKING_CHANGES.md](MAKING_CHANGES.md#rebuild-the-index-from-scratch).
+Everything in `data/` is git-ignored. All of it except `data/internal/` is generated from the public sites and
+safe to delete; rebuild it with the steps in [MAKING_CHANGES.md](MAKING_CHANGES.md#rebuild-the-index-from-scratch).
+`data/internal/` holds college files that exist nowhere else in this project: keep the originals ("Career data"
+above).
 
 | Path | What | Written by |
 | --- | --- | --- |
+| `data/internal/` | internal U Career Success data: the survey file and the career fair workbooks (never in git) | by hand |
+| `data/careers.json` | the career data the summary PDF's employer box reads | `python -m app.sync careers` |
 | `data/docs.json` | every indexed page, post, PDF and handbook page | sync |
 | `data/sync_state.json` | per-site freshness: last check, newest edit, errors | sync |
 | `data/raw/<site>/` | raw API responses and rendered HTML for thin pages | sync |
@@ -517,7 +670,7 @@ Everything in `data/` is generated and git-ignored. It's safe to delete; rebuild
 | `data/raw/schedule.json` | each term's class lists and each course's details | `app/schedule.py` |
 | `data/raw/campus/<host>.json` | each campus site's pages: text, dates and cache headers | `app/campus.py` |
 | `data/usage.jsonl` | one question record per answer, decline or error (locally; Firestore when hosted) | chat |
-| `data/feedback.jsonl` | thumbs up/down, linked to the question record (locally; Firestore when hosted) | server |
+| `data/feedback.jsonl` | thumbs up/down and the popup's reasons and comments, linked to the question record (locally; Firestore when hosted) | server |
 | `data/spend.json` | today's spend, so a restart doesn't reset the daily cap (Firestore when hosted) | guard |
 | `data/.token_secret` | key that signs browser tokens (set `CHAT_TOKEN_SECRET` in production) | guard |
 
@@ -528,8 +681,9 @@ needs **all** of `data/`:
 - `sync_state.json` says which sites were built and the newest edit seen on each.
 - `raw/` holds the saved pages that the PDF refresh scans for links.
 
-The hosted beta's image carries only `data/docs.json`, so it runs with `AUTO_SYNC=false`. Its content is
-refreshed on a laptop and shipped by redeploying (MAKING_CHANGES.md, "Refresh the content by hand").
+The hosted beta's image carries only `data/docs.json` (and `data/careers.json`, for the summary PDF), so it runs
+with `AUTO_SYNC=false`. Its content is refreshed on a laptop and shipped by redeploying (MAKING_CHANGES.md,
+"Refresh the content by hand").
 
 To have a server refresh itself, keep the whole `data/` folder on a disk that survives restarts. The partial
 setups fail quietly:
@@ -564,9 +718,10 @@ The hosted beta's values are listed in [DEPLOY.md](DEPLOY.md). Which ones are on
 | `python -m tests.test_chat_loop` | nothing | the answer loop with a scripted fake Claude: tools, caps, cache, refusals, the scope gate, crisis replies, PDFs, audience |
 | `python -m tests.test_documents` | nothing | which PDFs get picked and how versions are matched |
 | `python -m tests.test_sync` | nothing | build, change-only update and deletion check against a fake WordPress site |
-| `python -m tests.test_guard` | nothing | rate limits, tokens, the beta password, spend cap, request-size limits |
-| `python -m tests.test_analytics` | nothing | the usage report's counts; Firestore records and spend, against an in-memory fake |
-| `python -m tests.test_summary` | Pango (`brew install pango`) | the chat-summary PDF: what the checks keep, highlight picks, the tagged PDF, the endpoint |
+| `python -m tests.test_guard` | nothing | rate limits, tokens, the beta password, spend cap, request-size limits, which feedback reasons are kept |
+| `python -m tests.test_analytics` | nothing | the usage report's counts, including one rating per person and answer, reasons and comments; Firestore records and spend, against an in-memory fake |
+| `python -m tests.test_summary` | Pango (`brew install pango`) | the chat-summary PDF: what the checks keep, highlight picks, the employer box, the tagged PDF, the endpoint |
+| `python -m tests.test_careers` | nothing | career data with made-up employers: reading the survey file and fair workbooks, validation, which employers the box picks |
 | `python -m evals.run selftest` | internet (calendar) | the eval graders accept good answers and reject empty ones |
 | `python -m evals.run retrieval` | the local index | does the first search find the right page? |
 | `python -m evals.summaries` | API key, about 3 cents | six real chats and their summary PDFs: coverage, highlights on topic, what the checks dropped |
@@ -626,6 +781,7 @@ app/analytics.py  usage report from the records
 app/privacy.py    redaction of identifiers in logs
 app/pricing.py    per-model token prices
 app/summary.py    the take-home chat-summary PDF (app/assets: official logo file, Source Sans 3)
+app/careers.py    internal career data (data/internal/ -> data/careers.json) and the PDF's employer box
 app/server.py     FastAPI: chat (SSE), chat summary, sync, events, feedback, status, static pages
 web/widget.js     embeddable chat widget
 web/index.html    demo landing page
