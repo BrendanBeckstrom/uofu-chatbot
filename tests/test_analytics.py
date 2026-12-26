@@ -64,19 +64,19 @@ def main():
         {"rating": 1, "ts": "10:05:00"},  # an old record without a user or question ID counts on its own
         # a thumbs down, then the popup's details for the same answer: one down
         {"user": "a", "question_id": "q_1", "rating": -1, "ts": "10:06:00"},
-        {"user": "a", "question_id": "q_1", "rating": -1, "ts": "10:06:40", "reasons": ["wrong", "link"],
+        {"user": "a", "question_id": "q_1", "rating": -1, "ts": "10:06:40",
          "comment": "The handbook link goes to a missing page.", "question": "How do I apply?"},
         # a thumbs up taken back: not counted
         {"user": "b", "question_id": "q_2", "rating": 1, "ts": "10:07:00"},
         {"user": "b", "question_id": "q_2", "rating": 0, "ts": "10:07:05"},
         # details in the same second as the rating, stored first: the details still count
-        {"user": "b", "question_id": "q_3", "rating": 1, "ts": "10:08:00", "reasons": ["clear"],
+        {"user": "b", "question_id": "q_3", "rating": 1, "ts": "10:08:00",
          "comment": "Short and clear.", "question": "When is the BME seminar?"},
         {"user": "b", "question_id": "q_3", "rating": 1, "ts": "10:08:00"},
         # a search-only answer has no question ID: grouped by session and question instead
         {"user": "c", "session_id": "abcd1234", "question": "Where is tutoring?", "rating": -1, "ts": "10:09:00"},
         {"user": "c", "session_id": "abcd1234", "question": "Where is tutoring?", "rating": -1, "ts": "10:09:00",
-         "reasons": ["outdated"]},
+         "comment": "Out of date."},
     ]
     feedback = [{**f, "id": f"f_{i}", "ts": f"{today}T{f['ts']}"} for i, f in enumerate(feedback)]
     feedback[0].pop("id")
@@ -90,18 +90,18 @@ def main():
     assert r["recent_gaps"] == ["When is the BME seminar?"]
     print("✓ report: people, questions, errors, declines, gaps and topics; script traffic left out")
 
-    assert r["feedback"] == {"up": 2, "down": 2, "reasons": {"up": {"clear": 1},
-                                                             "down": {"wrong": 1, "link": 1, "outdated": 1}}}, r["feedback"]
+    assert r["feedback"] == {"up": 2, "down": 2}, r["feedback"]
     assert [(c["rating"], c["comment"], c["question"]) for c in r["recent_comments"]] == [
         (-1, "The handbook link goes to a missing page.", "How do I apply?"),
-        (1, "Short and clear.", "When is the BME seminar?")]
+        (1, "Short and clear.", "When is the BME seminar?"),
+        (-1, "Out of date.", "Where is tutoring?")]
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         analytics._print(r)
     printed = out.getvalue()
-    assert "2 up, 2 down" in printed and "What went wrong: wrong 1, link 1, outdated 1" in printed, printed
+    assert "2 up, 2 down" in printed, printed
     assert "[down] The handbook link goes to a missing page." in printed and "about: How do I apply?" in printed
-    print("✓ feedback: each person's latest rating per answer counts once; reasons tallied; comments listed")
+    print("✓ feedback: each person's latest rating per answer counts once; comments listed")
 
     from_files = r
     fs = records.Firestore(client=FakeFirestore())

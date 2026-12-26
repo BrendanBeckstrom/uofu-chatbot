@@ -28,9 +28,9 @@ def _answer(f: dict):
 
 
 def latest_ratings(feedback: list[dict]) -> list[dict]:
-    """Each person's newest feedback record per answer. When two share a second, the one with details wins."""
+    """Each person's newest feedback record per answer. When two share a second, the one with a comment wins."""
     latest = {}
-    for f in sorted(feedback, key=lambda f: (f.get("ts", ""), bool(f.get("reasons") or f.get("comment")))):
+    for f in sorted(feedback, key=lambda f: (f.get("ts", ""), bool(f.get("comment")))):
         latest[(f.get("user"), _answer(f))] = f
     return list(latest.values())
 
@@ -67,8 +67,6 @@ def report(days: int = 30) -> dict:
         "feedback": {
             "up": sum(1 for f in rated if f.get("rating") == 1),
             "down": sum(1 for f in rated if f.get("rating") == -1),
-            "reasons": {side: Counter(r for f in rated if f.get("rating") == n for r in f.get("reasons") or [])
-                        for side, n in (("up", 1), ("down", -1))},
         },
         "recent_comments": [{"ts": f.get("ts", ""), "rating": f.get("rating"), "comment": f["comment"],
                              "question": f.get("question", "")} for f in feedback if f.get("comment")][-10:],
@@ -88,9 +86,6 @@ def _print(r: dict):
     print(f"  Declined: {dict(r['declined']) or 'none'}   couldn't fully answer: {r['content_gaps']}")
     fb = r["feedback"]
     print(f"  Feedback (latest rating per person and answer): {fb['up']} up, {fb['down']} down")
-    for side, label in (("down", "What went wrong"), ("up", "What they liked")):
-        if fb["reasons"][side]:
-            print(f"    {label}: " + ", ".join(f"{k} {n}" for k, n in fb["reasons"][side].most_common()))
     print(f"  Audience: {dict(r['audience'])}")
     print("  Topics: " + ", ".join(f"{t} {n}" for t, n in r["topics"].most_common()))
     print("\n  Day         people  questions  errors")

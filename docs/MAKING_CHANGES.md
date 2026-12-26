@@ -101,22 +101,10 @@ All in `web/widget.js`:
 Reload the page to see changes; the server sends the widget uncached. Only link utah.edu pages you have
 opened and checked.
 
-### Change the feedback popup's reasons
+### Change the feedback popup's wording
 
-The popup after a thumbs up or down (ARCHITECTURE.md, "The feedback popup") keeps its reasons in two
-places. Change both in the same pull request:
-
-1. **The labels** visitors see are `FEEDBACK` in `web/widget.js`, one `[id, label]` pair per chip, listed
-   under `"-1"` (thumbs down) or `"1"` (thumbs up). The heading and the other popup text are in
-   `openFeedback()`.
-2. **The ids** the server accepts are `FEEDBACK_REASONS` in `app/server.py`. The server silently drops an id
-   that isn't listed there for that rating, so a chip whose id is missing on the server records nothing.
-3. **To rename a label,** keep its id. To change what a reason means, give it a new id rather than reusing an
-   old one, so old records still mean what they meant.
-4. **Old ids stay readable.** `app/analytics.py` counts whatever ids are stored, so records with a retired
-   id still show up in the report under that id. Add the change to the table in ARCHITECTURE.md.
-5. Run `python -m tests.test_guard`, which checks which ids the server keeps, and update its ids if you
-   removed one it uses.
+The two headings are `FEEDBACK` in `web/widget.js`, and the rest of the text is in `openFeedback()`. How it
+works is in ARCHITECTURE.md, "The feedback popup".
 
 ### Make search find the right page
 

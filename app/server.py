@@ -143,12 +143,6 @@ class FeedbackIn(BaseModel):
     question: str = Field(default="", max_length=1500)
     answer: str = Field(default="", max_length=8000)
     comment: str = Field(default="", max_length=1000)
-    reasons: list[str] = []
-
-
-# The feedback popup's reason ids for each rating. Their labels are FEEDBACK in web/widget.js; keep the two in step.
-FEEDBACK_REASONS = {-1: {"wrong", "outdated", "unanswered", "link", "long", "unsafe"},
-                    1: {"accurate", "answered", "links", "clear"}}
 
 
 @app.post("/api/token")
@@ -282,8 +276,6 @@ async def feedback(body: FeedbackIn, request: Request):
     light_limit(request, guard.feedback_limiter, tid)
     fields = body.model_dump()
     fields["session_id"] = (fields["session_id"] or "")[:8]
-    allowed = FEEDBACK_REASONS.get(body.rating, set())
-    fields["reasons"] = [r for r in dict.fromkeys(body.reasons) if r in allowed][:10]
     ts = records.now_local()
     records.save("feedback", {"id": records.new_id("f"), "ts": ts, "day": ts[:10], "user": anon_user(tid),
                               **{k: redact(v) if isinstance(v, str) else v for k, v in fields.items()}})

@@ -54,16 +54,8 @@
     ] },
   ];
 
-  // The popup after a thumbs down (-1) or up (1). The ids must match FEEDBACK_REASONS in app/server.py.
-  const FEEDBACK = {
-    "-1": { title: "What went wrong?", reasons: [
-      ["wrong", "Wrong information"], ["outdated", "Out of date"], ["unanswered", "Didn't answer my question"],
-      ["link", "Missing or broken link"], ["long", "Too long or confusing"], ["unsafe", "Offensive or unsafe"],
-    ] },
-    "1": { title: "What did you like?", reasons: [
-      ["accurate", "Accurate"], ["answered", "Answered my question"], ["links", "Useful links"], ["clear", "Easy to understand"],
-    ] },
-  };
+  // Headings of the popup after a thumbs down (-1) or up (1).
+  const FEEDBACK = { "-1": "What went wrong?", "1": "What did you like?" };
   const FB_MAX = 500;
 
   // ---------------------------------------------------------------- icons
@@ -282,12 +274,7 @@ svg { width: 100%; height: 100%; display: block; }
 .fb-card:focus, .fb-title:focus { outline: none; }
 .fb-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 7px; border-radius: 8px; color: var(--muted); }
 .fb-x:hover { background: var(--line); color: var(--ink); }
-.fb-title { font-family: var(--head); font-weight: 700; font-size: 18px; line-height: 1.25; margin: 0 0 4px; padding-right: 32px; color: var(--dark); }
-.fb-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
-.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-.fb-chip { display: inline-flex; align-items: center; gap: 5px; text-align: left; }
-.fb-chip .ck { display: none; width: 13px; height: 13px; flex: none; }
-.fb-chip[aria-pressed="true"] .ck { display: block; }
+.fb-title { font-family: var(--head); font-weight: 700; font-size: 18px; line-height: 1.25; margin: 0 0 12px; padding-right: 32px; color: var(--dark); }
 .fb-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .fb-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .fb-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -770,16 +757,13 @@ textarea::placeholder { color: var(--muted); }
   let feedbackOpen = null;  // { el, opener }
   function openFeedback(view, msg, opener) {
     closeFeedback(false);
-    const kind = FEEDBACK[msg.rating], panel = $(".panel");
+    const panel = $(".panel");
     const el = document.createElement("div");
     el.className = "fb";
     el.innerHTML = `
       <div class="fb-card" role="dialog" aria-labelledby="fb-title" tabindex="-1">
         <button class="fb-x" type="button" aria-label="Close">${ICON.close}</button>
-        <h2 class="fb-title" id="fb-title" tabindex="-1">${esc(kind.title)}</h2>
-        <p class="fb-sub">Optional. Pick any that fit.</p>
-        <div class="fb-chips" role="group" aria-labelledby="fb-title">${kind.reasons.map(([id, label]) =>
-          `<button class="seg fb-chip" type="button" aria-pressed="false" data-id="${id}"><span class="ck">${ICON.check}</span>${esc(label)}</button>`).join("")}</div>
+        <h2 class="fb-title" id="fb-title" tabindex="-1">${FEEDBACK[msg.rating]}</h2>
         <div class="fb-label-row">
           <label class="fb-label" for="fb-text">Tell us more (optional)</label>
           <span class="fb-count" id="fb-count">0/${FB_MAX}</span>
@@ -791,18 +775,13 @@ textarea::placeholder { color: var(--muted); }
           <button class="fb-send" type="button" disabled>Send feedback</button>
         </div>
       </div>`;
-    const chips = [...el.querySelectorAll(".fb-chip")], text = el.querySelector(".fb-text");
+    const text = el.querySelector(".fb-text");
     const submit = el.querySelector(".fb-send"), count = el.querySelector(".fb-count");
-    const picked = () => chips.filter((c) => c.getAttribute("aria-pressed") === "true");
-    const ready = () => { submit.disabled = !picked().length && !text.value.trim(); };
-    chips.forEach((c) => c.addEventListener("click", () => {
-      c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); ready();
-    }));
-    text.addEventListener("input", () => { count.textContent = `${text.value.length}/${FB_MAX}`; ready(); });
+    text.addEventListener("input", () => { count.textContent = `${text.value.length}/${FB_MAX}`; submit.disabled = !text.value.trim(); });
     el.querySelector(".fb-x").addEventListener("click", () => closeFeedback(true));
     el.querySelector(".fb-skip").addEventListener("click", () => closeFeedback(true));
     submit.addEventListener("click", () => {
-      const details = { rating: msg.rating, reasons: picked().map((c) => c.dataset.id), comment: text.value.trim() };
+      const details = { rating: msg.rating, comment: text.value.trim() };
       closeFeedback(true);
       msg.feedbackSent = true; save();
       thank(view);

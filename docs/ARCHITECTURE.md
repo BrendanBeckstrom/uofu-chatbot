@@ -453,8 +453,7 @@ Every answer, decline and error saves one question record:
 - seconds, tokens, cost and the app version
 
 Thumbs up and down save a feedback record that points at its question. The optional popup that follows
-saves a second record with the visitor's reasons and comment ("The feedback popup" below). Messages the
-scope gate labels `crisis` are never stored.
+saves a second record with the visitor's comment ("The feedback popup" below). Messages the scope gate labels `crisis` are never stored.
 
 The fields:
 - **Question records:**
@@ -466,7 +465,6 @@ The fields:
 - **Feedback records:**
   - `id`, `ts`, `day`, `user`, `session_id` (its first 8 characters), `question_id`
   - `rating`: 1, -1, or 0 when the visitor takes a rating back
-  - `reasons`: the popup's reason ids, an empty list on a plain rating
   - `comment`: the popup's free text, redacted, at most 1,000 characters (the widget allows 500)
   - redacted copies of the question and answer
 - In Firestore, each record also gets `expire_at`, and a TTL policy deletes it after `LOG_RETENTION_DAYS` (90).
@@ -486,12 +484,11 @@ for a dashboard. Eval runs log to their own results folder, so they don't count 
 The feedback part of the report counts each person's latest rating of each answer (`latest_ratings()`:
 records grouped by `user` and `question_id`, the newest wins). A rating, a change of mind and the popup's
 details are separate records, so counting every record would count one answer two or three times. When a
-rating and its details share a second (`ts` has no fractions), the record with details wins.
+rating and its details share a second (`ts` has no fractions), the record with a comment wins.
 Search-only answers (no API key, or the daily budget is spent) send no `question_id`, so their records are
-grouped by `session_id` and question instead. A record with neither counts on its own. The reasons are
-tallied from those latest records, split into
-"what went wrong" and "what they liked". The 10 most recent comments are listed with their rating and
-question, from every record, so a comment still shows if the person later changed the rating.
+grouped by `session_id` and question instead. A record with neither counts on its own.
+The 10 most recent comments are listed with their rating and question, from every record, so a comment still
+shows if the person later changed the rating.
 
 ### The feedback popup (`web/widget.js`, `POST /api/feedback`)
 
@@ -499,13 +496,13 @@ question, from every record, so a comment still shows if the person later change
    widget. Clicking the pressed thumb again takes the rating back (rating 0) and opens nothing.
 2. **The popup.** A new 👍 or 👎 opens a small popup over the chat panel, not the host page: a dimmed backdrop
    and a centered card, or a sheet at the bottom on phones.
-   - Thumbs down asks "What went wrong?", thumbs up "What did you like?", both with "Optional. Pick any that
-     fit." and toggle chips for reasons (below).
-   - An optional text box, "Tell us more (optional)", takes up to 500 characters, with a count and the hint
+   - Thumbs down asks "What went wrong?", thumbs up "What did you like?", above the same single
+     text box.
+   - The box, "Tell us more (optional)", takes up to 500 characters, with a count and the hint
      "Don't include personal information, like your uNID, grades or contact details."
 3. **Send or close.**
-   - "Send feedback" is enabled once a chip is picked or the box has text. It posts a second feedback record
-     with the same question fields plus `reasons` and `comment`.
+   - "Send feedback" is enabled once the box has text. It posts a second feedback record
+     with the same question fields plus `comment`.
    - Sending closes the popup, and "Thanks. Your feedback helps us improve the assistant." shows beside that
      answer's buttons for about 4 seconds, announced through a polite live region. A network error is
      ignored; the visitor isn't asked again.
@@ -513,19 +510,6 @@ question, from every record, so a comment still shows if the person later change
    - The message saves `feedbackSent` once details go out. A new rating clears it, and can open the popup
      again.
 
-The reasons, with the id the server stores:
-
-| Thumbs down | id | Thumbs up | id |
-| --- | --- | --- | --- |
-| Wrong information | `wrong` | Accurate | `accurate` |
-| Out of date | `outdated` | Answered my question | `answered` |
-| Didn't answer my question | `unanswered` | Useful links | `links` |
-| Missing or broken link | `link` | Easy to understand | `clear` |
-| Too long or confusing | `long` | | |
-| Offensive or unsafe | `unsafe` | | |
-
-The labels are `FEEDBACK` in `web/widget.js`. The ids are `FEEDBACK_REASONS` in `app/server.py`, which keeps
-only the ids listed for the record's own rating. It drops unknown ids and repeats, and keeps at most 10.
 `FEEDBACK_LIMITS` allows 40 requests a day per browser: 20 ratings, since a rating and its details are two
 requests. It's per browser, not per IP, so people sharing campus Wi-Fi don't use up each other's.
 
@@ -536,12 +520,10 @@ Accessibility follows the
 - Focus goes back to the thumb that opened it.
 - The rest of the panel is `inert` while it's open.
 - It isn't `aria-modal`, because the host page stays usable.
-- Chips are buttons with `aria-pressed` and show a check mark when picked, so their state doesn't rely on
-  color alone.
 
 The design comes from research into how other sites collect feedback:
 - **AWS Cloudscape's generative-AI chat feedback pattern:** the thumb vote is kept apart from an optional,
-  dismissible form with categories and notes.
+  dismissible form. It also suggests categories; the maintainer dropped those to keep the popup to one box.
 - **GOV.UK's feedback pages:** "What went wrong?", text areas because single-line fields were too small, a
   warning not to include personal information, and a thank-you.
 - **NN/g's user-feedback guidelines:** keep it optional and short, don't make a thumbs down feel like the
@@ -670,7 +652,7 @@ above).
 | `data/raw/schedule.json` | each term's class lists and each course's details | `app/schedule.py` |
 | `data/raw/campus/<host>.json` | each campus site's pages: text, dates and cache headers | `app/campus.py` |
 | `data/usage.jsonl` | one question record per answer, decline or error (locally; Firestore when hosted) | chat |
-| `data/feedback.jsonl` | thumbs up/down and the popup's reasons and comments, linked to the question record (locally; Firestore when hosted) | server |
+| `data/feedback.jsonl` | thumbs up/down and the popup's comments, linked to the question record (locally; Firestore when hosted) | server |
 | `data/spend.json` | today's spend, so a restart doesn't reset the daily cap (Firestore when hosted) | guard |
 | `data/.token_secret` | key that signs browser tokens (set `CHAT_TOKEN_SECRET` in production) | guard |
 
@@ -718,8 +700,8 @@ The hosted beta's values are listed in [DEPLOY.md](DEPLOY.md). Which ones are on
 | `python -m tests.test_chat_loop` | nothing | the answer loop with a scripted fake Claude: tools, caps, cache, refusals, the scope gate, crisis replies, PDFs, audience |
 | `python -m tests.test_documents` | nothing | which PDFs get picked and how versions are matched |
 | `python -m tests.test_sync` | nothing | build, change-only update and deletion check against a fake WordPress site |
-| `python -m tests.test_guard` | nothing | rate limits, tokens, the beta password, spend cap, request-size limits, which feedback reasons are kept |
-| `python -m tests.test_analytics` | nothing | the usage report's counts, including one rating per person and answer, reasons and comments; Firestore records and spend, against an in-memory fake |
+| `python -m tests.test_guard` | nothing | rate limits, tokens, the beta password, spend cap, request-size limits, feedback redaction and its limit |
+| `python -m tests.test_analytics` | nothing | the usage report's counts, including one rating per person and answer, and comments; Firestore records and spend, against an in-memory fake |
 | `python -m tests.test_summary` | Pango (`brew install pango`) | the chat-summary PDF: what the checks keep, highlight picks, the employer box, the tagged PDF, the endpoint |
 | `python -m tests.test_careers` | nothing | career data with made-up employers: reading the survey file and fair workbooks, validation, which employers the box picks |
 | `python -m evals.run selftest` | internet (calendar) | the eval graders accept good answers and reject empty ones |

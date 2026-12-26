@@ -116,17 +116,16 @@ def main():
     assert codes[:20] == [200] * 20 and codes[-1] == 429
     print("✓ server: per-IP backstop, request-size cap and search limit all hold")
 
-    # Feedback: the popup's reasons must be on the list for that rating; the comment is redacted.
+    # Feedback: the popup's comment is redacted, and the limit is per browser.
     real_path, config.FEEDBACK_PATH = config.FEEDBACK_PATH, Path(tempfile.mkdtemp()) / "feedback.jsonl"
     try:
         def rate(**kw):
             return client.post("/api/feedback", json={"question_id": "q_1", **kw}, headers={"X-Chat-Token": t2})
         assert rate(rating=-1).status_code == 200
-        assert rate(rating=-1, reasons=["wrong", "accurate", "made-up", "wrong", "link"],
-                    comment="Call me at 801-555-1234").status_code == 200
-        assert rate(rating=0, reasons=["wrong"]).status_code == 200
+        assert rate(rating=-1, comment="Call me at 801-555-1234").status_code == 200
+        assert rate(rating=0).status_code == 200
         saved = [json.loads(line) for line in config.FEEDBACK_PATH.read_text().splitlines()]
-        assert [f["reasons"] for f in saved] == [[], ["wrong", "link"], []], saved
+        assert [f["rating"] for f in saved] == [-1, -1, 0], saved
         assert saved[1]["comment"] == "Call me at [phone]" and saved[1]["user"], saved[1]
         codes = [rate(rating=1).status_code for _ in range(38)]
         assert codes[:37] == [200] * 37 and codes[-1] == 429, "40 a day: 20 ratings with details"
@@ -136,7 +135,7 @@ def main():
         guard.feedback_limiter.hits.clear()
     finally:
         config.FEEDBACK_PATH = real_path
-    print("✓ server: feedback keeps only the known reasons for its rating, and redacts the comment")
+    print("✓ server: feedback comments are redacted, and the limit is per browser")
 
     # The hosted beta's password gate (web/login.html).
     guard.login_limiter.hits.clear()
