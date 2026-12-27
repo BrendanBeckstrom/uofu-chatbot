@@ -26,8 +26,7 @@ config.CAREERS_PATH = _tmp / "careers.json"  # made-up career data, written belo
 guard.spend = guard.SpendGuard(0, _tmp / "spend.json")
 
 RECENT = (date.today() - timedelta(days=40)).isoformat() + "T10:00:00"
-BOX = {"fairs": {"majors": ["Mechanical Engineering"], "employers": ["Sample Robotics", "Smith & Company"]},
-       "graduates": {"majors": ["Mechanical Engineering"], "employers": ["Example Aerospace", "Big Rail"]}}
+BOX = {"fairs": ["Sample Robotics", "Smith & Company"], "graduates": ["Example Aerospace", "Big Rail"]}
 MECH = "https://www.mech.utah.edu"
 CAPSTONE = MECH + "/capstone/"
 TURNS = [
@@ -180,11 +179,10 @@ def main():
     assert (boxed.index("Next steps") < boxed.index("Career fair companies") < boxed.index("Where graduates are working")
             < boxed.index("About the Price College"))
     assert "<ul><li>Sample Robotics</li></ul><ul><li>Smith &amp; Company</li></ul>" in boxed and "<li>Example Aerospace</li>" in boxed
-    assert boxed.count('<p class="majors">Mechanical Engineering</p>') == 2, "each list names its major"
     assert "Career Success" not in boxed, "no source note (the maintainer's choice)"
-    fairs_only = S.page_html({**out, "careers": {"graduates": None, "fairs": {"majors": [], "employers": ["Widget"]}}},
+    fairs_only = S.page_html({**out, "careers": {"graduates": [], "fairs": ["Widget"]}},
                              date.today())
-    assert "Where graduates are working" not in fairs_only and "All engineering majors" in fairs_only
+    assert "Where graduates are working" not in fairs_only and "<li>Widget</li>" in fairs_only
 
     pdf = S.render({**six, "careers": BOX})
     pages = PdfReader(io.BytesIO(pdf)).pages

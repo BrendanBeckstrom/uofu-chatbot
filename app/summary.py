@@ -388,14 +388,13 @@ def careers_html(box: dict | None) -> str:
     if not box:
         return ""
     columns = []
-    for heading, part in (("Career fair companies", box["fairs"]), ("Where graduates are working", box["graduates"])):
-        if part:
-            majors = html.escape(", ".join(part["majors"]) or "All engineering majors")
-            names = [f"<li>{html.escape(name)}</li>" for name in part["employers"]]
+    for heading, employers in (("Career fair companies", box["fairs"]),
+                               ("Where graduates are working", box["graduates"])):
+        if employers:
+            names = [f"<li>{html.escape(name)}</li>" for name in employers]
             half = (len(names) + 1) // 2  # split here: WeasyPrint leaves a gap under CSS columns inside a flex box
             lists = "".join(f'<ul>{"".join(names[i:i + half])}</ul>' for i in range(0, len(names), half))
-            columns.append(f'<div class="col"><h2>{heading}</h2><p class="majors">{majors}</p>'
-                           f'<div class="lists">{lists}</div></div>')
+            columns.append(f'<div class="col"><h2>{heading}</h2><div class="lists">{lists}</div></div>')
     return f'<section class="careers">{"".join(columns)}</section>'
 
 
@@ -471,8 +470,7 @@ ul.points li { margin: 0 0 5pt; }
 .careers { display: flex; gap: 24pt; border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000;
   padding: 8pt 12pt; margin-top: 14pt; break-inside: avoid; font-size: 10pt; line-height: 1.3; }
 .careers .col { flex: 1 1 0; }
-.careers h2 { margin: 0; }
-.careers .majors { margin: 0 0 5pt; color: #707271; font-size: 9.5pt; }
+.careers h2 { margin: 0 0 5pt; }
 .careers .lists { display: flex; gap: 12pt; }
 .careers ul { flex: 1 1 0; margin: 0; padding: 0 0 0 11pt; }
 .careers li { margin: 0 0 3pt; }

@@ -13,7 +13,9 @@ from .extract import pdf_pages, rendered_page
 
 MAX_BYTES = 3_000_000
 MAX_PDF_BYTES = 12_000_000  # department handbooks run 1–5 MB
-MAX_TEXT = 8_000  # ~2k tokens per page read keeps each tool round cheap
+MAX_TEXT = 8_000  # ~2k tokens per page read keeps each tool round cheap; chat.page_view() picks what to show
+MAX_PAGE_TEXT = 200_000  # what's kept of one page
+MAX_CACHED = 200  # pages; the hosted server has 1 GB in all
 
 _http = httpx.AsyncClient(headers={"User-Agent": config.USER_AGENT}, timeout=20, follow_redirects=False)
 _cache: dict[str, tuple[float, dict]] = {}
@@ -124,10 +126,11 @@ async def fetch_page(url: str) -> dict:
     if "Attention Required! | Cloudflare" in text[:3000]:
         raise FetchError("blocked by the site's firewall")
 
-    page = rendered_page(text, current)
+    page = rendered_page(text, current, label_tables=True)
     page["url"] = current
-    if len(page["text"]) > MAX_TEXT:
-        page["text"] = page["text"][:MAX_TEXT] + "\n\n[...page truncated...]"
+    page["text"] = page["text"][:MAX_PAGE_TEXT]
+    while len(_cache) >= MAX_CACHED:
+        _cache.pop(next(iter(_cache)))
     _cache[url] = (time.time(), page)
     return page
 

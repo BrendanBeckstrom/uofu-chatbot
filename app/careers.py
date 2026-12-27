@@ -36,10 +36,6 @@ INDUSTRIES = {
     "cs": {"Internet & Software", "Information Technology", "Electronic & Computer Hardware", "Financial Services",
            "Investment Banking"},
 }
-# How the PDF's column headings name each department.
-MAJORS = {"mech": "Mechanical Engineering", "bme": "Biomedical Engineering", "che": "Chemical Engineering",
-          "civil": "Civil & Environmental Engineering", "ece": "Electrical & Computer Engineering",
-          "mse": "Materials Science & Engineering", "cs": "Computing"}
 MAX_EMPLOYERS, MIN_EVERY = 8, 4  # employers per list; how many must have come to every fair to list only those
 MAX_NAME = 40  # longer names wrap over several lines of the narrow columns, so they're left out
 TERM_RE = re.compile(r"^(Spring|Summer|Fall) (\d{4})$")
@@ -279,8 +275,8 @@ def _take_turns(queues: list[list[dict]]) -> list[dict]:
     return picked
 
 
-def _list(majors: list[str], employers: list[dict]) -> dict | None:
-    return {"majors": majors, "employers": [display(e["name"]) for e in employers]} if employers else None
+def _names(employers: list[dict]) -> list[str]:
+    return [display(e["name"]) for e in employers]
 
 
 def box(sites: list[str], data: dict | None = None) -> dict | None:
@@ -288,19 +284,16 @@ def box(sites: list[str], data: dict | None = None) -> dict | None:
     them), or None without career data. data is careers.json; read fresh by default."""
     data = load() if data is None else data
     survey, fairs = (data or {}).get("survey"), (data or {}).get("fairs")
-    rows = {s: r for s in sites if survey and (r := _survey_rows(survey, s))}
-    working = _take_turns(list(rows.values()))
-    graduates = _list([MAJORS[s] for s in rows], working)
-    fair = None
+    working = _take_turns([_survey_rows(survey, s) for s in sites] if survey else [])
+    fair = []
     if fairs and fairs.get("employers") and fairs.get("terms"):
         shown = [_words(e["name"]) for e in working]
         pool = sorted((e for e in fairs["employers"]
                        if len(display(e["name"])) <= MAX_NAME and not _shown(e["name"], shown)),
                       key=lambda e: (-len(e["terms"]), e["name"].lower()))
-        related = {s: q for s in sites if (q := [e for e in pool if e["industry"] in INDUSTRIES.get(s, set())])}
-        fair = _list([MAJORS[s] for s in related], _take_turns(list(related.values())))
+        fair = _take_turns([[e for e in pool if e["industry"] in INDUSTRIES.get(s, set())] for s in sites])
         if not fair:
             every = [e for e in pool if len(e["terms"]) == len(fairs["terms"])]
             picked = every if len(every) >= MIN_EVERY else pool
-            fair = _list([], sorted(picked[:MAX_EMPLOYERS], key=lambda e: e["name"].lower()))
-    return {"fairs": fair, "graduates": graduates} if fair or graduates else None
+            fair = sorted(picked[:MAX_EMPLOYERS], key=lambda e: e["name"].lower())
+    return {"fairs": _names(fair), "graduates": _names(working)} if fair or working else None

@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import math
 import re
 import time
 import unicodedata
@@ -16,7 +17,7 @@ import anthropic
 from . import campus, config, guard, records, scope
 from .events import format_events, search_events, today
 from .index import SearchIndex, as_of, is_old, tokenize, years_old
-from .extract import split_pages
+from .extract import chunk_text, split_pages
 from .live import MAX_TEXT, FetchError, allowed_url, fetch_page, wp_search
 from .privacy import redact
 
@@ -87,6 +88,10 @@ future students to the college's engineering advisers, who meet prospective stud
 (https://www.price.utah.edu/future/request-information/info-sessions) and are listed at \
 https://www.price.utah.edu/academic-advisors, and point current students to their own department's \
 academic advisors, naming the department's advising contact or page when you find it.
+- Search misses things, so not finding something doesn't mean the U doesn't have it. Say "I couldn't find \
+..." about your own search. Don't say that something doesn't exist, isn't offered, isn't separate from \
+something else, or isn't listed or published unless a page you read says so, or a page you read shows the \
+complete list it would be on (such as the college's list of majors).
 - If you can't find the answer, say so briefly and point to the most relevant page or contact: the \
 college office at contact@coe.utah.edu or 801-581-6911 (72 Central Campus Dr., Room 1650 WEB, Salt \
 Lake City), or a department advising office you found.
@@ -152,7 +157,7 @@ students' work, or a question for a student ambassador.
 problems they'd like to work on (for example medical devices, robots and vehicles, computers and AI, energy \
 and the environment, buildings and cities, new materials). Once you know, suggest two or three matching \
 majors with one U example each.
-- Be honest. If the U doesn't offer something, say so. Describe the U on its own terms without comparing it \
+- Be honest. When a page shows the U doesn't offer something, say so. Describe the U on its own terms without comparing it \
 to other schools or commenting on them, and call something the best or top-ranked only when a page you read \
 says so and names who ranked it and when. Leave the decision to them, and when they're deciding, suggest \
 talking it over with family, a counselor or an adviser.
@@ -207,7 +212,7 @@ TOOLS = [
             "Returns the page's main text and the links on it. Use it for specifics such as "
             "requirements, deadlines, contacts or schedules, or to follow a link to a department site. "
             "PDFs come back a few pages at a time: use `pages` for a page a search result named, or `find` to jump "
-            "to the pages about a topic."
+            "to the pages about a topic. Long web pages come back in part: use `find` to get another part."
         ),
         "eager_input_streaming": True,
         "input_schema": {
@@ -216,8 +221,8 @@ TOOLS = [
                 "url": {"type": "string", "description": "Full https URL on a utah.edu domain"},
                 "pages": {"type": "string", "description": "PDFs only: page or range to read, like '2' or '3-5'"},
                 "find": {"type": "string",
-                         "description": "PDFs only: words to look for, like 'credit hours required'; returns the "
-                                        "best-matching pages instead of starting at page 1"},
+                         "description": "Words to look for in a PDF or long page, like 'credit hours required'; "
+                                        "returns the best-matching pages or sections"},
             },
             "required": ["url"],
         },
@@ -260,6 +265,7 @@ class Session:
     messages: list = field(default_factory=list)
     titles: dict = field(default_factory=dict)
     last_question: str = ""
+    question: str = ""  # the one being answered, to pick the parts of a long page to read
     turns: int = 0
     context_tokens: int = 0  # prompt size of the latest model call; the chat asks to start fresh past a cap
     audience: str | None = None  # "prospective" or "current", from the widget's welcome screen
@@ -352,6 +358,34 @@ def pdf_view(title: str, url: str, pages: dict[int, str], spec=None, find=None) 
     return f"{title}\nURL: {url}\nPDF, {total} pages. Showing {span}.{more}\n\n" + "\n\n".join(out)
 
 
+PAGE_OPENING = 4_000  # characters
+
+
+def page_view(text: str, find: str) -> str:
+    """A web page's text. A long page is cut to its opening, which holds what it's about and its table headings, plus
+    the sections that best match `find`, in page order."""
+    if len(text) <= MAX_TEXT:
+        return text
+    sections = chunk_text(text[PAGE_OPENING:], overlap=0)
+    counts = [Counter(tokenize(s)) for s in sections]
+    weights = {t: math.log(1 + len(sections) / n) for t in set(tokenize(find, expand=True))
+               if (n := sum(1 for c in counts if c[t]))}  # a word in few sections says more than one in most
+    ranked = sorted(range(len(sections)),
+                    key=lambda i: (-sum(w * (1 + min(counts[i][t], 5) / 5) for t, w in weights.items() if counts[i][t]), i))
+    picked, used = [], PAGE_OPENING
+    for i in ranked:
+        if used + len(sections[i]) > MAX_TEXT:
+            break
+        picked.append(i)
+        used += len(sections[i])
+    out = [f"[Long page: {len(text):,} characters. This is its opening and the sections that best match the question, not "
+           "all of it. For another part, call fetch_page with find='words to look for'.]", text[:PAGE_OPENING]]
+    for n, i in enumerate(sorted(picked)):
+        gap = i != (sorted(picked)[n - 1] + 1 if n else 0)
+        out.append(("[...part of the page left out...]\n\n" if gap else "") + sections[i])
+    return "\n\n".join(out) + ("" if len(sections) - 1 in picked else "\n\n[...the page continues...]")
+
+
 def office_for(site_or_url: str) -> str:
     """Who has current information about a page: its department's office, or the college office."""
     if site_or_url in config.SITES:
@@ -411,6 +445,9 @@ def format_hits(hits: list[dict]) -> str:
         else:
             kind = f"page on {host}" + dated("last updated", h.get("updated", ""))
         body = h.get("text") or "(no excerpt; use fetch_page to read it)"
+        if h.get("type") != "pdf" and h.get("length", 0) > MAX_TEXT:
+            body += ("\n(One excerpt of a long page. Its other sections and tables aren't shown: before saying the answer "
+                     "isn't on it, read it with fetch_page and `find`.)")
         out.append(f"[{i}] {h['title']} ({kind})\nURL: {h['url']}\n{body}")
     ages = [(f"[{i}]", h.get("site") or h["url"], (h.get("date") if h.get("type") == "post" else h.get("updated")) or "")
             for i, h in enumerate(hits, 1) if h.get("type") != "handbook"]
@@ -538,6 +575,11 @@ class ChatEngine:
             if not isinstance(url, str) or not url.startswith("http"):
                 return "INVALID_INPUT: fetch_page needs a full 'url' string.", True
             doc = self.index.lookup(url) if self.index else None
+            find = args.get("find") if isinstance(args.get("find"), str) else ""
+            if doc and doc["type"] == "course" and "/class_list.html" in url:
+                # The saved list is complete and short; the live page repeats every course's description.
+                sess.titles.setdefault(doc["url"], doc["title"])
+                return f"{doc['title']}\nURL: {doc['url']}\n\n{doc['text']}", False
             if doc and doc["type"] == "pdf":
                 sess.titles.setdefault(doc["url"], doc["title"])
                 view = pdf_view(doc["title"], doc["url"], split_pages(doc["text"]), args.get("pages"), args.get("find"))
@@ -557,7 +599,7 @@ class ChatEngine:
             if page.get("pages") is not None:
                 return pdf_view(page["title"], page["url"], page["pages"], args.get("pages"), args.get("find")), False
             links = "\n".join(f"- {l['text']}: {l['url']}" for l in page["links"])
-            text = f"{page['title']}\nURL: {page['url']}\n\n{page['text']}\n\nLinks on this page:\n{links}"
+            text = f"{page['title']}\nURL: {page['url']}\n\n{page_view(page['text'], find.strip() or sess.question)}\n\nLinks on this page:\n{links}"
             known = (self.index.lookup(page["url"]) if self.index else None) or doc
             if known and known["type"] in ("page", "post"):
                 label, day = ("published" if known["type"] == "post" else "last updated"), as_of(known)
@@ -711,6 +753,7 @@ class ChatEngine:
                 return
             if sess.transcript and verdict.get("search_query"):
                 query = verdict["search_query"]
+        sess.question = query
         hits = await self.search(query)
         unique, related = self._related(hits)
         for h in hits:

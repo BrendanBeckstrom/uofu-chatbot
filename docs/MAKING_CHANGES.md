@@ -110,7 +110,8 @@ works is in ARCHITECTURE.md, "The feedback popup".
 
 1. See what search returns: http://localhost:8000/api/search?q=your+question
 2. If people use a word the site doesn't, add it to `ALIASES` in `app/index.py` (for example "dorm" →
-   "housing").
+   "housing"). If the words can't be matched that way without dragging in other pages, add the page to
+   `EMPLOYER_PASSAGES`, or a pattern like `AP_RE`, in the same file (ARCHITECTURE.md, "Search").
 3. Add the question to `evals/questions.json` (next recipe) so it stays fixed.
 4. Run `.venv/bin/python -m evals.run retrieval`.
 
@@ -233,7 +234,7 @@ live. The bot names it when one of the site's pages is old.
 - The employer box on page 1 ("Career fair companies" and "Where graduates are working") isn't written by the model. Its wording is
   `careers_html()` in `app/summary.py`; which employers it picks is `box()` in `app/careers.py`, with
   `INDUSTRIES` (which career fair industries count as related to each department, using the fair lists' exact
-  labels), `SURVEY_GROUPS`, `MAJORS` (the names under the headings) and `MAX_EMPLOYERS`. ARCHITECTURE.md,
+  labels), `SURVEY_GROUPS` and `MAX_EMPLOYERS`. ARCHITECTURE.md,
   "Career data", explains the rules. Its tests use made-up employers only (`tests/test_careers.py`).
 - Use only official logo files and the brand colors; the research brief explains the logo rules.
 - Run `.venv/bin/python -m tests.test_summary`, then `.venv/bin/python -m evals.summaries` (about 3 cents) and

@@ -270,7 +270,18 @@ The index is a BM25 keyword index over ~1,400-character chunks:
   and 2017 that read like current U figures.
 - At most 2 pages come from the same folder, so a dozen near-empty sibling pages can't crowd out the
   overview page. Class schedule entries, which all share one folder per term, aren't limited.
-- `ALIASES` expands shorthand like "ECE" or "dorm".
+- `ALIASES` expands shorthand like "ECE", "AI", "AP" or "dorm".
+- A few passages come first whatever the ranking says (`_first_chunks()`), because the words people use barely
+  appear on them:
+  - "Which companies hire your grads?" (`HIRING_RE`, less the cases in `NOT_HIRING_RE`) gets the pages that list
+    employers (`EMPLOYER_PASSAGES`): Chemical, Electrical & Computer, Materials and Games. A question naming one of
+    those fields gets that field's page, one naming no field gets all four, and one naming only another field gets
+    none.
+  - An AP credit question gets Admissions' AP credit page.
+  - Each passage is found by words on the page, so it drops out if the page is rewritten.
+  - These come from the public pages. The internal career data isn't used in search.
+- A result from a page over 8,000 characters says it's one excerpt of a long page, so the bot opens the page
+  before saying something isn't on it.
 - A course code typed without a space ("cs1400") is split to match the schedule's "CS 1400".
 
 The server rebuilds the index when `data/docs.json` changes on disk.
@@ -302,8 +313,15 @@ sources rather than hiding them:
 `fetch_page` reads any `*.utah.edu` page or PDF:
 
 - It checks that the host resolves to a public address, re-checks every redirect, caps the size, and caches
-  results for an hour.
-- An indexed PDF is served from the index without a network request.
+  the last 200 pages for an hour.
+- An indexed PDF is served from the index without a network request. So is a subject's class list, because the
+  saved list is complete and short, while the live page repeats every course's description.
+- **Long pages** (`page_view()` in `app/chat.py`): 8,000 characters reach the model. A longer page is cut to its
+  first 4,000 characters plus the sections that best match the tool's `find` words, or the question if there are
+  none. It says that parts were left out.
+- **Tables** (`_label_tables()` in `app/extract.py`): each row of a table with a heading row of 3 or more columns
+  becomes one line with every cell named ("Score: 3 | 2025-26 to 2026-27: CS 1400"). As bare text, the bot read
+  the AP credit table off the wrong year's column. Only live reads do this; the index keeps plain text.
 
 The calendar comes from the college's public Trumba JSON feed (`uu-college-of-engineering`), cached for 15
 minutes.
@@ -403,18 +421,17 @@ and figures stay in `data/internal/` and `data/careers.json`; tests use made-up 
 PDF may show the employer names; it shows no figures.
 
 **What the box shows** (`careers.box()`, drawn by `careers_html()`), for the chat's departments as
-`summary.departments()` finds them (up to three): two bulleted lists side by side, up to 8 employers each, with
-the majors they cover (`MAJORS`) under each heading.
+`summary.departments()` finds them (up to three): two bulleted lists side by side, up to 8 employers each.
+They don't name the majors; the chat already makes that clear.
 
 1. **Career fair companies:** employers whose industry is in `INDUSTRIES` for any of the chat's departments, the
    ones at the most fairs first. Employers already in the graduates' list are skipped, including a name that
    starts with the other's words ("Example" and "Example Health"). With no department, or nothing related, it
-   lists employers that came to every fair (or most often, if fewer than 4 came to every one), under "All
-   engineering majors".
+   lists employers that came to every fair (or most often, if fewer than 4 came to every one).
 2. **Where graduates are working:** the survey's employers, most reported first, then alphabetical. Electrical &
    Computer Engineering merges the survey's `electrical and computer` and `computer engineering` groups, counting
-   an employer in both once. A department with no employer rows isn't named; with none at all, this list is left
-   out and the other takes the full width.
+   an employer in both once. With no employer rows at all, this list is left out and the other takes the full
+   width.
 
 Departments take turns filling each list, so one can't crowd out another. There's no pay, count or job title: the
 survey covers only a small part of each graduating class, so its averages aren't shown, and `app.sync careers`

@@ -20,7 +20,7 @@ some such tell want know please help need find
 
 # Common shorthand people type -> words that actually appear on the sites.
 ALIASES = {
-    "ece": "electrical computer", "bme": "biomedical", "chpe": "chemical", "che": "chemical",
+    "ai": "artificial intelligence", "ap": "advanced placement", "ece": "electrical computer", "bme": "biomedical", "chpe": "chemical", "che": "chemical",
     "cvee": "civil environmental", "mse": "materials", "mech": "mechanical", "cs": "computing computer science",
     "soc": "computing", "kahlert": "computing", "grad": "graduate", "undergrad": "undergraduate",
     "phd": "doctoral graduate", "ms": "master graduate", "master": "graduate", "masters": "graduate", "ta": "teaching assistant",
@@ -30,6 +30,34 @@ ALIASES = {
     "extra": "additional", "class": "course", "classes": "courses",
     "housing": "living learning floor", "dorm": "housing living learning floor", "dorms": "housing living learning floor",
 }
+
+# "Which companies hire your grads?" shares almost no words with the few pages that list employers, so when a query
+# asks that, search puts these passages first: (words naming the field, page, words in the passage).
+HIRING_RE = re.compile(
+    r"\b(?:who|compan(?:y|ies)|employers?|firms?)\b.*\b(?:hir(?:e|es|ed|ing)|recruit\w*|employ\w*|grads|graduates|alumni)\b|"
+    r"\b(?:hir(?:e|es|ed|ing)|recruit\w*)\b.*\b(?:grads|graduates|engineers?|alumni|from the (?:u|university))\b|"
+    r"\b(?:grads|graduates|alumni)\b.*\b(?:work|working|jobs|employ\w*|hired|end up|compan(?:y|ies))\b|"
+    r"\bengineers?\b.*\b(?:employers|employed|hired|get jobs)\b", re.I)
+NOT_HIRING_RE = re.compile(r"\b(?:tas?|teaching assistants?|on[- ]campus|work[- ]study|student (?:jobs?|workers?|employees?)|"
+                           r"faculty|professors?|our (?:company|firm|team)|my (?:company|firm|team)|salar\w+)\b", re.I)
+EMPLOYER_PASSAGES = [
+    (re.compile(r"\bchem\w*|\bche\b|\bchpe\b", re.I), "https://www.che.utah.edu/prospective",
+     "list of companies that have hired"),
+    (re.compile(r"\belectric\w*|\bcomputer eng\w*|\bece\b", re.I), "https://www.ece.utah.edu/future-students",
+     "Who Hires Our Graduates"),
+    (re.compile(r"\bmaterials?\b|\bmetallurg\w*|\bmse\b", re.I), "https://mse.utah.edu/prospective-students-page",
+     "where our graduating students have gone"),
+    (re.compile(r"\bgam(?:es?|ing)\b", re.I), "https://games.utah.edu/about-utah-games/alumni",
+     "where our students are working"),
+]
+OTHER_FIELD_RE = re.compile(r"\bmech\w*|\bcivil\b|\benvironmental\b|\bbiomed\w*|\bbme\b|\bcomput\w*|\bcs\b|\bsoftware\b|"
+                            r"\bnuclear\b|\brobot\w*", re.I)
+
+# AP credit questions name a course ("CS 1400"), so that course's own pages used to push the credit table out.
+AP_RE = re.compile(r"\b(?:ap|advanced placement)\b.*\b(?:credits?|scores?|exams?|tests?|count)\b|"
+                   r"\b(?:credits?|scores?|got an? [345]|exams?)\b.*\b(?:ap|advanced placement)\b", re.I)
+AP_PASSAGE = ("https://admissions.utah.edu/information-resources/prior-learning-credit/advanced-placement-credit",
+              "advanced placement (ap) exam can earn")
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 # PDFs often set "ff", "fi" and "fl" as one character, so "diﬀerential" never matched "differential"
@@ -115,6 +143,12 @@ class SearchIndex:
                     ids.append(idx)
                     tfs.append(tf)
         self.avg_len = sum(self.lengths) / max(len(self.lengths), 1)
+        listed = {url: words.lower() for _, url, words in EMPLOYER_PASSAGES} | dict([AP_PASSAGE])
+        self.passages = {}  # page -> the number of its passage that _first_chunks() shows
+        for idx, (key, text) in enumerate(self.chunks):
+            url = self.docs[key]["url"].rstrip("/")
+            if url in listed and listed[url] in text.lower():
+                self.passages.setdefault(url, idx)
         self.course_codes = {}  # "cs 2420" -> the key of its class schedule entry
         for key, d in self.docs.items():
             m = re.match(r"([A-Z]{2,5}(?: [A-Z]{2})? \d{4})\b", d["title"]) if d["type"] == "course" else None
@@ -126,6 +160,18 @@ class SearchIndex:
         if d["type"] != "pdf":
             return chunk_text(d["text"])
         return [f"[Page {n}] {piece}" for n, text in split_pages(d["text"]).items() for piece in chunk_text(text)]
+
+    def _first_chunks(self, query: str) -> list[int]:
+        """Passages to show ahead of the ranking: the AP credit table's page, or the lists of who hires graduates of the
+        fields a query names (of any field if it names none)."""
+        if AP_RE.search(query):
+            return [self.passages[AP_PASSAGE[0]]] if AP_PASSAGE[0] in self.passages else []
+        if not HIRING_RE.search(query) or NOT_HIRING_RE.search(query):
+            return []
+        named = [p for p in EMPLOYER_PASSAGES if p[0].search(query)]
+        if not named and OTHER_FIELD_RE.search(query):
+            return []
+        return [self.passages[url] for _, url, _ in named or EMPLOYER_PASSAGES if url in self.passages]
 
     def stats(self) -> dict:
         types = Counter(d["type"] for d in self.docs.values())
@@ -170,6 +216,11 @@ class SearchIndex:
                 score *= self.NAMED_COURSE
             score += self.TITLE_BONUS * sum(idf for t, idf in idfs.items() if t in self.doc_terms[key])
             ranked.append((score, idx))
+        first = self._first_chunks(query)
+        if first:
+            top = max((score for score, _ in ranked), default=0)
+            ranked = [(top + len(first) - i, idx) for i, idx in enumerate(first)] + \
+                     [r for r in ranked if r[1] not in first]
         ranked.sort(reverse=True)
 
         results, per, folders, seen = [], Counter(), Counter(), set()
@@ -191,7 +242,7 @@ class SearchIndex:
             results.append({
                 "title": doc["title"], "url": doc["url"], "type": doc["type"], "site": doc["site"],
                 "date": (doc.get("date") or "")[:10], "updated": (doc.get("modified") or "")[:10],
-                "score": round(score, 2), "text": text,
+                "score": round(score, 2), "text": text, "length": len(doc["text"]),
             })
             if len(results) >= k:
                 break
