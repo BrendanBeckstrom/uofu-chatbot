@@ -193,6 +193,12 @@ def main():
         "nothing related: the most frequent employers, since fewer than four came to every fair"
     print("✓ the box: survey employers per department, related fair employers, the fallback without a department")
 
+    (internal / "hide.txt").write_text("big rail\n\nSample Robotics\n")
+    hidden = C.build(internal, tmp / "hidden.json", log=lambda m: None)
+    assert "Big Rail" not in str(C.box(["mech", "mse"], hidden)) and "Sample Robotics" not in str(hidden)
+    assert C.box(["mech"], hidden)["graduates"]["employers"][0] == "Mid Motors"
+    print("✓ employers in hide.txt are left out of both lists")
+
     empty = C.build(tmp / "nothing-here", tmp / "empty.json", log=lambda m: None)
     assert empty["survey"] is None and empty["fairs"] is None
     assert C.load(tmp / "empty.json") == empty and C.box(["mech"], empty) is None

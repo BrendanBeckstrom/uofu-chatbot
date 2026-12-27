@@ -230,6 +230,11 @@ def build(internal: Path | None = None, out: Path | None = None, log=print) -> d
             f"{len(data['fairs']['terms'])} terms")
     else:
         log(f"[careers] no workbooks in {internal / 'career-fairs'}: the PDF will show no career fair employers")
+    hide = internal / "hide.txt"
+    hidden = {_key(line) for line in hide.read_text().splitlines() if line.strip()} if hide.exists() else set()
+    for part in [data["fairs"], *(data["survey"] or {}).get("departments", {}).values()]:
+        if part and hidden:
+            part["employers"] = [e for e in part["employers"] if _key(e["name"]) not in hidden]
     write_atomic(out, data)
     log(f"[careers] wrote {out}")
     return data

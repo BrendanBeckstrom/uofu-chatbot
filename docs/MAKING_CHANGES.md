@@ -255,6 +255,7 @@ every fall and spring. The files live only in `data/internal/` on the maintainer
 3. **Add each new career fair workbook** to `data/internal/career-fairs/`, one sheet per fair named like
    "Spring 2027". Keep the old workbooks: the box counts how many fairs each employer came to. If a new
    industry label appears, decide whether it belongs in `INDUSTRIES`.
+   To leave an employer out of the PDF, add its name on its own line in `data/internal/hide.txt`.
 4. **Run `.venv/bin/python -m app.sync careers`.** It prints how many departments, employers and terms it read,
    and stops on a mistyped count or an unknown department.
 5. **Look at a PDF:** run the server, chat about a department or two, and download the summary. The local

@@ -388,6 +388,8 @@ from the public sites: the maintainer keeps the originals.
 - `career-fairs/*.xlsx`: the employer lists of the STEM career fairs, one sheet per fair named by term
   ("Fall 2025"), with "Employer Name" and "Employer Industry" columns. A title row above the header is fine;
   other sheets are skipped. They're read with the standard library, no spreadsheet package.
+- `hide.txt` (optional): employers to leave out of the PDF, one per line, with or without the legal suffix.
+  Rebuild after changing it.
 
 **`python -m app.sync careers`** checks both and writes `data/careers.json`: the survey's rows sorted by count
 (never by pay), and each fair employer once, with the terms it came to and its newest spelling and industry.
