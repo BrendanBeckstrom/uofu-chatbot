@@ -10,6 +10,9 @@ source deploy/config.sh
 WHAT="${1:-all}"
 
 [[ -f data/docs.json ]] || { echo "data/docs.json is missing. Build the index first: python -m app.sync build"; exit 1; }
+if [[ $WHAT == all || $WHAT == server ]] && [[ ! -f data/careers.json ]]; then
+  echo "data/careers.json is missing. Build it first: python -m app.sync careers (see docs/MAKING_CHANGES.md)"; exit 1
+fi
 VERSION="$(git rev-parse --short HEAD)"
 if [[ -n "$(git status --porcelain -- app web requirements.txt Dockerfile)" ]]; then
   VERSION="$VERSION-modified"

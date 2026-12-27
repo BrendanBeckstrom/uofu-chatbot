@@ -113,9 +113,9 @@ def wait_text(seconds: float) -> str:
     return f"{seconds / 3600:.0f} hours"
 
 
-def light_limit(request: Request, limiter: guard.SlidingWindowLimiter):
-    """Search, events and feedback: cheap, but still capped so they can't be hammered."""
-    wait = limiter.check(guard.client_ip(request))
+def light_limit(request: Request, limiter: guard.SlidingWindowLimiter, key: str | None = None):
+    """Search, events and feedback: cheap, but still capped so they can't be hammered. Per IP unless given a key."""
+    wait = limiter.check(key or guard.client_ip(request))
     if wait:
         raise HTTPException(429, f"Too many requests. Try again in {wait_text(wait)}.",
                             headers={"Retry-After": str(int(wait + 0.999)), "Cache-Control": "no-store"})
@@ -273,7 +273,7 @@ async def feedback(body: FeedbackIn, request: Request):
     tid = guard.verify_token(request.headers.get("x-chat-token"))
     if not tid:
         return JSONResponse({"detail": "token_required"}, status_code=401, headers={"Cache-Control": "no-store"})
-    light_limit(request, guard.feedback_limiter)
+    light_limit(request, guard.feedback_limiter, tid)
     fields = body.model_dump()
     fields["session_id"] = (fields["session_id"] or "")[:8]
     ts = records.now_local()

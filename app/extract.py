@@ -69,7 +69,59 @@ def rest_content_to_text(rendered: str) -> str:
     return _soup_to_text(soup)
 
 
-def rendered_page(page_html: str, base_url: str, max_links: int = 40) -> dict:
+def _span(cell, name: str) -> int:
+    value = str(cell.get(name, "1"))
+    return max(1, min(int(value), 200)) if value.isdigit() else 1
+
+
+def _label_tables(root):
+    """Rewrites each data table (a heading row of 3 or more columns) as one line per row with every cell named, like
+    "Class: Biology | Score: 3 | Year 2025-26 to Year 2026-27: BIOL 1010". Flattened to bare text, a wide table gets
+    read off the wrong column."""
+    for table in root.find_all("table"):
+        if table.find("table"):
+            continue
+        rows, carried = [], {}  # carried: column -> (text, rows left) from a cell spanning several rows
+        for tr in table.find_all("tr"):
+            row, cells, col = [], iter(tr.find_all(["td", "th"])), 0
+            while True:
+                if col in carried:
+                    text, left = carried.pop(col)
+                    if left > 1:
+                        carried[col] = (text, left - 1)
+                    row.append(text)
+                    col += 1
+                    continue
+                cell = next(cells, None)
+                if cell is None:
+                    break
+                text = SPACES_RE.sub(" ", cell.get_text(" ", strip=True)).replace("\n", " ")
+                for _ in range(_span(cell, "colspan")):
+                    if _span(cell, "rowspan") > 1:
+                        carried[col] = (text, _span(cell, "rowspan") - 1)
+                    row.append(text)
+                    col += 1
+            rows.append((row, all(c.name == "th" for c in tr.find_all(["td", "th"]))))
+        if not rows or not rows[0][1] or len(rows[0][0]) < 3 or not all(rows[0][0]):
+            continue
+        heads, lines = rows[0][0], []
+        for row, _ in rows[1:]:
+            if len(set(row)) == 1:  # a section heading across the table
+                lines.append(row[0])
+                continue
+            parts, i = [], 0
+            while i < min(len(row), len(heads)):
+                j = i
+                while row[i] and j + 1 < min(len(row), len(heads)) and row[j + 1] == row[i]:
+                    j += 1
+                if row[i]:
+                    parts.append(f"{heads[i]}{f' to {heads[j]}' if j > i else ''}: {row[i]}")
+                i = j + 1
+            lines.append(" | ".join(parts))
+        table.replace_with("\n\n" + "\n\n".join(line for line in lines if line) + "\n\n")
+
+
+def rendered_page(page_html: str, base_url: str, max_links: int = 40, label_tables: bool = False) -> dict:
     """Extract title, main text and in-content links from a fully rendered page."""
     soup = BeautifulSoup(page_html, "lxml")
     title = soup.title.get_text(strip=True) if soup.title else base_url
@@ -94,6 +146,8 @@ def rendered_page(page_html: str, base_url: str, max_links: int = 40) -> dict:
         if len(links) >= max_links:
             break
 
+    if label_tables:
+        _label_tables(main)
     return {"title": title, "text": _soup_to_text(main), "links": links,
             "published": meta.get("article:published_time", ""), "updated": meta.get("article:modified_time", "")}
 

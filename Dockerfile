@@ -13,5 +13,7 @@ RUN pip install -r requirements.txt
 COPY app app
 COPY web web
 COPY data/docs.json data/docs.json
+# Built by `python -m app.sync careers` from internal files that aren't in git (docs/ARCHITECTURE.md, "Career data").
+COPY data/careers.json data/careers.json
 
 CMD exec uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1 --timeout-graceful-shutdown 8

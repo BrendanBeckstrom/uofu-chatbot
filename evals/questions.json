@@ -1489,8 +1489,6 @@
   {
     "id": "ai-degree",
     "category": "programs",
-    "tier": "gap",
-    "gap_reason": "Search: 'AI degree' returns only the AI emphasis page (ALIASES has no 'ai' entry), so the bot calls the BS in AI an emphasis.",
     "question": "i heard the U has a new AI degree?? how is that different from just doing CS",
     "expect_urls": [
       "cs.utah.edu/bs-in-ai",
@@ -1503,7 +1501,14 @@
         "B.S. in Artificial Intelligence",
         "Bachelor's degree in Artificial Intelligence",
         "Bachelor of Science degree in Artificial Intelligence",
-        "Artificial Intelligence major"
+        "Artificial Intelligence major",
+        "Bachelor of Science in Artificial Intelligence",
+        "Bachelor's in Artificial Intelligence",
+        "AI major",
+        "AI B.S.",
+        "B.S. in AI",
+        "separate Bachelor of Science",
+        "separate major"
       ]
     ],
     "must_not_include": [
@@ -1517,6 +1522,156 @@
     ],
     "notes": "p05 turn 3 said 'appears to be an emphasis within the Computer Science B.S., not a separate degree'. Search for 'AI degree' returns only the AI emphasis page; ALIASES has no 'ai' entry.",
     "origin": "persona-prospective"
+  },
+  {
+    "id": "ai-vs-cs",
+    "category": "programs",
+    "question": "Is the new AI degree different from the CS degree?",
+    "expect_urls": [
+      "cs.utah.edu/bs-in-ai",
+      "cs.utah.edu/artificial-intelligence",
+      "cs.utah.edu/ai-degrees",
+      "launches-bachelors-degree-in-artificial-intelligence"
+    ],
+    "must_include": [
+      [
+        "B.S. in Artificial Intelligence",
+        "Bachelor's degree in Artificial Intelligence",
+        "Bachelor of Science degree in Artificial Intelligence",
+        "Artificial Intelligence major",
+        "Bachelor of Science in Artificial Intelligence",
+        "Bachelor's in Artificial Intelligence",
+        "AI major",
+        "AI B.S.",
+        "B.S. in AI",
+        "separate Bachelor of Science",
+        "separate major"
+      ]
+    ],
+    "reference": "Yes. The Kahlert School of Computing launched a B.S. in Artificial Intelligence, the first of its kind in Utah, accepting applicants from Fall 2026. It builds on computer science and math foundations, then focuses on machine learning, data analysis, natural language processing, computer vision and robotics, with ethics built in. CS also still offers an AI emphasis.",
+    "must_not_include": [
+      "not a separate degree",
+      "isn't a separate degree",
+      "not its own degree"
+    ],
+    "as_of": "2026-12-26",
+    "evidence": [
+      "https://www.cs.utah.edu/bs-in-ai/"
+    ]
+  },
+  {
+    "id": "employers-chemical",
+    "category": "careers",
+    "question": "Which companies hire U of U chemical engineers?",
+    "expect_urls": [
+      "che.utah.edu/prospective",
+      "che.utah.edu/academic_program"
+    ],
+    "must_include": [
+      [
+        "Boeing",
+        "Merck",
+        "Halliburton",
+        "General Electric",
+        "Micron"
+      ]
+    ],
+    "must_not_include": [
+      "don't name",
+      "doesn't name",
+      "don't list",
+      "doesn't list"
+    ],
+    "reference": "The department's prospective-student page gives a partial list of companies that have hired its graduates: Boeing, Merck, Weider Nutrition Group, Halliburton, General Electric, Bechtel, Cargill, Myriad Genetics and others.",
+    "as_of": "2026-12-26",
+    "evidence": [
+      "https://www.che.utah.edu/prospective/"
+    ]
+  },
+  {
+    "id": "employers-ece",
+    "category": "careers",
+    "question": "where do ECE grads end up working?",
+    "expect_urls": [
+      "ece.utah.edu/future-students",
+      "ece.utah.edu/prospective-students"
+    ],
+    "must_include": [
+      [
+        "Intel",
+        "Micron",
+        "L3Harris",
+        "Nvidia",
+        "Raytheon",
+        "Northrup Grumman",
+        "Northrop Grumman"
+      ]
+    ],
+    "must_not_include": [
+      "don't name",
+      "doesn't name",
+      "don't list",
+      "doesn't list"
+    ],
+    "reference": "ECE's future-students page has a \"Who Hires Our Graduates?\" list that includes Micron, Microsoft, Nvidia, Amazon, Apple, Google, Hill Air Force Base, Intel, L3Harris, PacifiCorp and Raytheon.",
+    "as_of": "2026-12-26",
+    "evidence": [
+      "https://www.ece.utah.edu/future-students/"
+    ]
+  },
+  {
+    "id": "employers-college",
+    "category": "careers",
+    "question": "which companies hire engineers from the U?",
+    "expect_urls": [
+      "che.utah.edu/prospective",
+      "ece.utah.edu/future-students",
+      "mse.utah.edu/prospective-students-page"
+    ],
+    "must_include": [
+      [
+        "Intel",
+        "Micron",
+        "L3Harris",
+        "Boeing",
+        "Nvidia"
+      ]
+    ],
+    "must_not_include": [
+      "don't name",
+      "doesn't name",
+      "don't list",
+      "doesn't list"
+    ],
+    "reference": "Department pages list employers: Chemical names Boeing, Merck and Halliburton; Electrical & Computer names Micron, Intel, Google, Apple and L3Harris; Materials names Intel, Northrop Grumman and Stryker.",
+    "as_of": "2026-12-26",
+    "evidence": [
+      "https://www.che.utah.edu/prospective/",
+      "https://www.ece.utah.edu/future-students/",
+      "https://mse.utah.edu/prospective-students-page/"
+    ]
+  },
+  {
+    "id": "meen-5000-spring",
+    "category": "programs",
+    "question": "Which 5000 level ME EN classes are offered in spring 2027?",
+    "expect_urls": [
+      "class_list.html?subject=ME%20EN"
+    ],
+    "must_include": [
+      [
+        "5540"
+      ]
+    ],
+    "must_not_include": [
+      "no 5000-level",
+      "any 5000-level"
+    ],
+    "reference": "The University class schedule lists the 5000-level ME EN courses for Spring 2027 on one page, including ME EN 5540.",
+    "as_of": "2026-12-26",
+    "evidence": [
+      "https://class-schedule.app.utah.edu/main/1274/class_list.html?subject=ME%20EN"
+    ]
   },
   {
     "id": "ap-csa-credit",
@@ -1535,7 +1690,12 @@
     "must_not_include": [
       "couldn't confirm",
       "could not confirm",
-      "sources disagree"
+      "elective",
+      "TRNSF",
+      "4 earns 3",
+      "4 transfer",
+      "3 transfer",
+      "couldn't find"
     ],
     "reference": "Yes. The Office of Admissions' AP credit table gives CS 1400 (4 hrs) + CS 1410 (4 hrs) for a 5 on AP Computer Science A (a 3 or 4 gives CS 1400). Confirm your first CS course with a Kahlert School advisor.",
     "as_of": "2026-10-21",

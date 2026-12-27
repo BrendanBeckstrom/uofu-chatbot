@@ -307,6 +307,66 @@ async def main():
     assert "Showing page 2." in view, "find jumps to the matching page"
     print("✓ documents: PDFs are searched by page and read from the index a few pages at a time")
 
+    # ---- long pages, class lists and employer pages ---------------------------------------------
+    long_text = "\n\n".join(["Opening: what this page is."] + [f"Filler paragraph {i}. " + "words " * 60 for i in range(120)]
+                            + ["Basket weaving: a score of 5 earns credit for WEAVE 1010."]
+                            + [f"More filler {i}. " + "words " * 60 for i in range(60)])
+
+    async def long_page(url):
+        return {"title": "Credit table", "url": url, "links": [], "text": long_text, "published": "", "updated": ""}
+    chat_module.fetch_page = long_page
+    sess = engine.sessions.get("loop-test-4")
+    sess.question = "does basket weaving earn credit"
+    by_question, _ = await engine.run_tool(sess, "fetch_page", {"url": "https://www.utah.edu/credit"})
+    sess.question = "something else"
+    by_find, _ = await engine.run_tool(sess, "fetch_page", {"url": "https://www.utah.edu/credit", "find": "basket weaving"})
+    for view in (by_question, by_find):
+        assert "WEAVE 1010" in view and "Opening: what this page is." in view and "[Long page:" in view
+        assert "[...the page continues...]" in view and len(view) < 9_000, len(view)
+    assert chat_module.page_view("Short page.", "anything") == "Short page."
+    note = "One excerpt of a long page"
+    assert note in chat_module.format_hits([{"title": "T", "url": "https://www.utah.edu/x", "type": "page", "text": "x",
+                                             "length": 30_000}])
+    assert note not in chat_module.format_hits([{"title": "T", "url": "https://www.utah.edu/x", "type": "page",
+                                                 "text": "x", "length": 900}])
+    listing = "https://class-schedule.app.utah.edu/main/1274/class_list.html?subject=WEAVE"
+    schedule_doc = {**page(95, "/x", "WEAVE classes", "WEAVE 5010 Advanced Baskets (1 section)"), "type": "course",
+                    "url": listing}
+    real_index, engine.index = engine.index, SearchIndex({"weave": schedule_doc})
+    view, err = await engine.run_tool(sess, "fetch_page", {"url": listing})
+    assert not err and "WEAVE 5010" in view and "Filler" not in view, "a class list is read from the index, complete"
+    engine.index, chat_module.fetch_page = real_index, real_fetch
+    print("✓ long pages: the opening plus the parts that match the question; class lists come complete")
+
+    from app.extract import rendered_page
+    table = ("<main><table><tr><th>Class</th><th>Score</th><th>2024-25</th><th>2025-26</th><th>2026-27</th></tr>"
+             "<tr><td colspan='5'>Crafts</td></tr>"
+             "<tr><td rowspan='2'>Weaving</td><td>3</td><td>Elective</td><td>WEAVE 1010</td><td>WEAVE 1010</td></tr>"
+             "<tr><td>5</td><td>WEAVE 1010</td><td>WEAVE 1010</td><td>WEAVE 1010 + 1020</td></tr></table>"
+             "<table><tr><td>Layout</td><td>only</td></tr></table></main>")
+    labelled = rendered_page(table, "https://www.utah.edu/x", label_tables=True)["text"]
+    assert "Class: Weaving | Score: 3 | 2024-25: Elective | 2025-26 to 2026-27: WEAVE 1010" in labelled, labelled
+    assert "Class: Weaving | Score: 5 | 2024-25 to 2025-26: WEAVE 1010 | 2026-27: WEAVE 1010 + 1020" in labelled
+    assert "Crafts" in labelled and "Layout" in labelled
+    print("✓ live tables: every cell carries its row and column headings")
+
+    hiring = SearchIndex({d["key"]: d for d in [
+        page(96, "/prospective", "Prospective Students", "A partial list of companies that have hired our engineers: "
+             "Example Aerospace.", site="che", base="https://www.che.utah.edu"),
+        page(97, "/future-students", "Future Students", "Who Hires Our Graduates? Sample Robotics.", site="ece",
+             base="https://www.ece.utah.edu")]
+        + [page(100 + i, f"/hire-{i}", "Chemical companies hire engineers", "Companies hire chemical engineers.")
+           for i in range(8)]})
+    def first_urls(q):
+        return [h["url"].split("//www.")[1] for h in hiring.search(q)][:2]
+    assert first_urls("Which companies hire chemical engineers?")[0] == "che.utah.edu/prospective"
+    assert first_urls("where do ECE graduates work")[0] == "ece.utah.edu/future-students"
+    assert first_urls("who hires grads from the U?") == ["che.utah.edu/prospective", "ece.utah.edu/future-students"]
+    for q in ("who hires civil engineering graduates", "how do I get hired as a TA", "who is the graduate advisor",
+              "how can our company recruit graduates"):
+        assert not hiring._first_chunks(q), q
+    print("✓ search: who-hires-our-graduates questions start with the pages that list employers")
+
     engine.client = FakeClient([NS(stop_reason="end_turn", content=[text("CS 1400 is the usual start.")])])
     await run_with(engine, "aud-test-1", "Where do I start in CS?", "current")
     first = engine.client.requests[0]["messages"][0]["content"]
