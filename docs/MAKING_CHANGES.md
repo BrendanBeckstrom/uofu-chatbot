@@ -230,10 +230,10 @@ live. The bot names it when one of the site's pages is old.
   the words that tie a chat to a department.
 - Keep the checks in `check()`; they are what stops a made-up figure or an old ranking from reaching a
   U-branded page.
-- The employer box on page 1 ("Where U engineers work") isn't written by the model. Its wording is
+- The employer box on page 1 ("Career fair companies" and "Where graduates are working") isn't written by the model. Its wording is
   `careers_html()` in `app/summary.py`; which employers it picks is `box()` in `app/careers.py`, with
   `INDUSTRIES` (which career fair industries count as related to each department, using the fair lists' exact
-  labels), `SURVEY_GROUPS` and the counts `MAX_SURVEY`, `MAX_RELATED` and `MAX_EVERY`. ARCHITECTURE.md,
+  labels), `SURVEY_GROUPS`, `MAJORS` (the names under the headings) and `MAX_EMPLOYERS`. ARCHITECTURE.md,
   "Career data", explains the rules. Its tests use made-up employers only (`tests/test_careers.py`).
 - Use only official logo files and the brand colors; the research brief explains the logo rules.
 - Run `.venv/bin/python -m tests.test_summary`, then `.venv/bin/python -m evals.summaries` (about 3 cents) and

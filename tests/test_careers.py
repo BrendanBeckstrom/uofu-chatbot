@@ -109,10 +109,7 @@ def main():
                         ("The Example Guild", "The Example Guild")]:
         assert C.display(name) == shown, (name, C.display(name))
     assert C._key("Sample Robotics, Inc.") == C._key("Sample Robotics") == C._key("sample robotics")
-    assert C.join([]) == "" and C.join(["A"]) == "A" and C.join(["A", "B"]) == "A and B"
-    assert C.join(["A", "B", "C"]) == "A, B and C"
-    assert C.join(["Hart, Lane, and Moss", "B", "C"]) == "Hart, Lane, and Moss; B; and C", "names with commas"
-    print("✓ legal suffixes are trimmed for reading, names are joined as 'A, B and C'")
+    print("✓ legal suffixes are trimmed for reading")
 
     # ---- reading the files ---------------------------------------------------------------------------
     internal = tmp / "internal"
@@ -150,46 +147,50 @@ def main():
 
     # ---- what the box shows --------------------------------------------------------------------------
     box = C.box(["mech"], data)
-    assert box["departments"] == [{"name": "Mechanical Engineering", "employers": [
-        "Big Rail", "Mid Motors", "Alpha Drones", "Beta Labs", "Example Aerospace", "Gamma Gears"]}], \
-        "six employers, most reported first, then alphabetical; never by pay (Zed Works pays most)"
-    assert box["fairs"] == {"kind": "related", "employers": ["Sample Robotics", "Lone Fair Energy"]}, \
-        "related industries, most fairs first, without employers the survey line already names"
-    assert box["graduates"] == SURVEY["graduates"] and box["terms"] == ["Spring 2025", "Fall 2025"]
+    assert box["graduates"]["majors"] == ["Mechanical Engineering"]
+    assert box["graduates"]["employers"][:6] == [
+        "Big Rail", "Mid Motors", "Alpha Drones", "Beta Labs", "Example Aerospace", "Gamma Gears"], \
+        "most reported first, then alphabetical; never by pay (Zed Works pays most)"
+    assert box["fairs"] == {"majors": ["Mechanical Engineering"], "employers": ["Sample Robotics", "Lone Fair Energy"]}, \
+        "related industries, most fairs first, without employers the graduates' list already names"
 
-    ece = C.box(["ece"], data)["departments"][0]
-    assert ece == {"name": "Electrical & Computer Engineering",
-                   "employers": ["Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems"]}, \
+    assert C.box(["ece"], data)["graduates"] == {
+        "majors": ["Electrical & Computer Engineering"],
+        "employers": ["Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems"]}, \
         "the two survey groups merge, one employer counted across both"
-    assert C.box(["cs"], data)["departments"][0]["employers"] == ["the University of Example"]
+    assert C.box(["cs"], data)["graduates"] == {"majors": ["Computing"], "employers": ["University of Example"]}
 
     two = C.box(["cs", "ece"], data)
-    assert [d["name"] for d in two["departments"]] == ["Kahlert School of Computing", "Electrical & Computer Engineering"]
+    assert two["graduates"] == {"majors": ["Computing", "Electrical & Computer Engineering"], "employers": [
+        "University of Example", "Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems"]}
     assert two["fairs"]["employers"] == ["Demo Software", "Example Aerospace", "Lone Fair Energy"], \
         "industries of both departments"
 
     crowded = {"survey": None, "fairs": {"terms": ["Fall 2025"], "employers": [
         {"name": f"Example Defense {c}", "industry": "Defense", "terms": ["Fall 2025"]} for c in "ABCDEFGHI"] + [
         {"name": "Example Software", "industry": "Internet & Software", "terms": ["Fall 2025"]}]}}
-    assert "Example Software" in C.box(["ece", "cs"], crowded)["fairs"]["employers"], "one department can't fill the line"
+    both = C.box(["ece", "cs"], crowded)["fairs"]["employers"]
+    assert "Example Software" in both and len(both) == 8, "one department can't fill the list; at most eight"
+
+    long_name = {"survey": None, "fairs": {"terms": ["Fall 2025"], "employers": [
+        {"name": n, "industry": "Defense", "terms": ["Fall 2025"]} for n in ("Example " + "Shipyard " * 5, "Sample Tanks")]}}
+    assert C.box(["ece"], long_name)["fairs"]["employers"] == ["Sample Tanks"], "names too long for a column are skipped"
 
     mse = C.box(["mse"], data)
-    assert mse["departments"] == [] and mse["graduates"] == "", "no survey employers: no line, no survey credit"
+    assert mse["graduates"] is None, "no survey employers: no graduates' list"
     assert mse["fairs"]["employers"] == ["Example Aerospace", "Sample Robotics", "Big Rail"]
+    assert C.box(["mech", "mse"], data)["graduates"]["majors"] == ["Mechanical Engineering"], \
+        "a heading names only the majors its list covers"
 
     alone = C.box([], data)
-    assert alone["departments"] == []
-    assert alone["fairs"] == {"kind": "every", "employers": [
-        "Demo Software", "Example Aerospace", "Sample Robotics", "Widget Bridges"]}, \
+    assert alone == {"graduates": None, "fairs": {"majors": [], "employers": [
+        "Demo Software", "Example Aerospace", "Sample Robotics", "Widget Bridges"]}}, \
         "no department: employers at every fair, alphabetical"
     only_construction = {"survey": None, "fairs": {"terms": fairs["terms"], "employers": [
         e for e in fairs["employers"] if e["industry"] in ("Construction", "Civil Engineering")]}}
-    fallback = C.box(["bme"], only_construction)
-    assert fallback["fairs"] == {"kind": "often", "employers": ["Smith & Company", "Widget Bridges"]}, \
+    assert C.box(["bme"], only_construction)["fairs"] == {
+        "majors": [], "employers": ["Smith & Company", "Widget Bridges"]}, \
         "nothing related: the most frequent employers, since fewer than four came to every fair"
-    many = {"survey": None, "fairs": {"terms": ["Fall 2025"], "employers": [
-        {"name": f"Example {c}", "industry": "Research", "terms": ["Fall 2025"]} for c in "LKJIHGFEDCBA"]}}
-    assert C.box([], many)["fairs"]["employers"] == [f"Example {c}" for c in "ABCDEFGHIJ"], "at most ten"
     print("✓ the box: survey employers per department, related fair employers, the fallback without a department")
 
     empty = C.build(tmp / "nothing-here", tmp / "empty.json", log=lambda m: None)

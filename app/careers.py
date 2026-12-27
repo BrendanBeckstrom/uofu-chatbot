@@ -1,6 +1,6 @@
 """Where the college's recent graduates work (U Career Success's first-destination survey) and which employers
 came to the U's STEM career fairs: data the college has but doesn't publish. The chat-summary PDF shows a few
-employers from it in its "Where U engineers work" box; the chat doesn't use it. See docs/ARCHITECTURE.md,
+employers from it on page 1; the chat doesn't use it. See docs/ARCHITECTURE.md,
 "Career data".
 
     python -m app.sync careers    # data/internal/ -> data/careers.json
@@ -36,8 +36,12 @@ INDUSTRIES = {
     "cs": {"Internet & Software", "Information Technology", "Electronic & Computer Hardware", "Financial Services",
            "Investment Banking"},
 }
-MAX_SURVEY, MAX_RELATED, MAX_EVERY, MIN_EVERY = 6, 8, 10, 4
-EVENTS_PAGE = "https://careers.utah.edu/events/"
+# How the PDF's column headings name each department.
+MAJORS = {"mech": "Mechanical Engineering", "bme": "Biomedical Engineering", "che": "Chemical Engineering",
+          "civil": "Civil & Environmental Engineering", "ece": "Electrical & Computer Engineering",
+          "mse": "Materials Science & Engineering", "cs": "Computing"}
+MAX_EMPLOYERS, MIN_EVERY = 8, 4  # employers per list; how many must have come to every fair to list only those
+MAX_NAME = 40  # longer names wrap over several lines of the narrow columns, so they're left out
 TERM_RE = re.compile(r"^(Spring|Summer|Fall) (\d{4})$")
 SEASONS = {"Spring": 0, "Summer": 1, "Fall": 2}
 SUFFIX_RE = re.compile(r"(?:,\s*|\s+)(?:inc\.?|incorporated|llc\.?|llp\.?|lp\.?|corp\.?|corporation|co\.|company|"
@@ -84,19 +88,6 @@ def _unmangle(text: str) -> str:
         except UnicodeError:
             pass
     return text
-
-
-def _prose(name: str) -> str:
-    return "the " + name if name.startswith("University ") else name
-
-
-def join(names: list[str]) -> str:
-    """Names as "A, B and C", with semicolons when a name has a comma of its own."""
-    if len(names) < 3:
-        return " and ".join(names)
-    if any("," in n for n in names):
-        return "; ".join(names[:-1]) + "; and " + names[-1]
-    return ", ".join(names[:-1]) + " and " + names[-1]
 
 
 # ---- building data/careers.json ----------------------------------------------------------------------------
@@ -266,43 +257,45 @@ def _survey_rows(survey: dict, site: str) -> list[dict]:
                 merged[k]["low"] += r["low"]
             else:
                 merged[k] = dict(r)
-    return sorted(merged.values(), key=lambda r: (-r["low"], r["name"].lower()))
+    return sorted((r for r in merged.values() if len(display(r["name"])) <= MAX_NAME),
+                  key=lambda r: (-r["low"], r["name"].lower()))
+
+
+def _take_turns(queues: list[list[dict]]) -> list[dict]:
+    """Up to MAX_EMPLOYERS different employers, one from each department in turn, so one can't fill the list."""
+    queues, picked, seen = [list(q) for q in queues], [], set()
+    while any(queues) and len(picked) < MAX_EMPLOYERS:
+        for queue in queues:
+            while queue and _key(queue[0]["name"]) in seen:
+                queue.pop(0)
+            if queue and len(picked) < MAX_EMPLOYERS:
+                picked.append(queue.pop(0))
+                seen.add(_key(picked[-1]["name"]))
+    return picked
+
+
+def _list(majors: list[str], employers: list[dict]) -> dict | None:
+    return {"majors": majors, "employers": [display(e["name"]) for e in employers]} if employers else None
 
 
 def box(sites: list[str], data: dict | None = None) -> dict | None:
-    """What the "Where U engineers work" box shows for a chat about these departments (site keys, as
-    summary.departments() gives them), or None without career data. data is careers.json; read fresh by default."""
+    """The PDF's two employer lists for a chat about these departments (site keys, as summary.departments() gives
+    them), or None without career data. data is careers.json; read fresh by default."""
     data = load() if data is None else data
     survey, fairs = (data or {}).get("survey"), (data or {}).get("fairs")
-    departments, shown = [], []
-    for site in sites if survey else []:
-        rows = _survey_rows(survey, site)[:MAX_SURVEY]
-        if rows:
-            departments.append({"name": config.SITES[site]["name"],
-                                "employers": [_prose(display(r["name"])) for r in rows]})
-            shown += [_words(r["name"]) for r in rows]
+    rows = {s: r for s in sites if survey and (r := _survey_rows(survey, s))}
+    working = _take_turns(list(rows.values()))
+    graduates = _list([MAJORS[s] for s in rows], working)
     fair = None
     if fairs and fairs.get("employers") and fairs.get("terms"):
-        pool = [e for e in fairs["employers"] if not _shown(e["name"], shown)]
-        by_visits = sorted(pool, key=lambda e: (-len(e["terms"]), e["name"].lower()))
-        related = []
-        queues = [[e for e in by_visits if e["industry"] in INDUSTRIES.get(s, set())] for s in sites]
-        while any(queues) and len(related) < MAX_RELATED:  # departments take turns, so one can't fill the line
-            for queue in queues:
-                pick = next((e for e in queue if e not in related), None)
-                queue[:] = queue[queue.index(pick) + 1:] if pick else []
-                if pick and len(related) < MAX_RELATED:
-                    related.append(pick)
-        if related:
-            fair = {"kind": "related", "employers": [_prose(display(e["name"])) for e in related]}
-        else:
+        shown = [_words(e["name"]) for e in working]
+        pool = sorted((e for e in fairs["employers"]
+                       if len(display(e["name"])) <= MAX_NAME and not _shown(e["name"], shown)),
+                      key=lambda e: (-len(e["terms"]), e["name"].lower()))
+        related = {s: q for s in sites if (q := [e for e in pool if e["industry"] in INDUSTRIES.get(s, set())])}
+        fair = _list([MAJORS[s] for s in related], _take_turns(list(related.values())))
+        if not fair:
             every = [e for e in pool if len(e["terms"]) == len(fairs["terms"])]
-            kind = "every" if len(every) >= MIN_EVERY else "often"
-            picked = sorted(every if kind == "every" else by_visits[:MAX_EVERY], key=lambda e: e["name"].lower())
-            if picked:
-                fair = {"kind": kind, "employers": [_prose(display(e["name"])) for e in picked[:MAX_EVERY]]}
-    if not departments and not fair:
-        return None
-    return {"departments": departments, "fairs": fair,
-            "graduates": survey["graduates"] if departments else "",
-            "terms": [fairs["terms"][0], fairs["terms"][-1]] if fair else []}
+            picked = every if len(every) >= MIN_EVERY else pool
+            fair = _list([], sorted(picked[:MAX_EMPLOYERS], key=lambda e: e["name"].lower()))
+    return {"fairs": fair, "graduates": graduates} if fair or graduates else None

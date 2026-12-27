@@ -314,7 +314,7 @@ The widget's header has a download icon ("Download PDF summary"). It's greyed ou
 tooltip, until the chat has an answer. While the PDF is made, a spinning ring takes the icon's place (it
 pulses instead for people who turn off animations) and a status line shows under the header; a check mark
 shows for two seconds once it's saved. The
-visitor gets a branded take-home page: an AI summary of their chat on top, a "Where U engineers work" box
+visitor gets a branded take-home page: an AI summary of their chat on top, a box of employers
 built in code from U Career Success data ("Career data" below), then "About the Price College", highlights
 picked for what they talked about.
 
@@ -380,7 +380,7 @@ from the public sites: the maintainer keeps the originals.
 
 - `first-destination.json`: U Career Success's First Destination Survey results for each department, typed in
   by hand from the dashboard's per-department PDFs (kept next to it in `first-destination/`). It has `source`,
-  `graduates` (who was surveyed, as the PDF's footnote prints it), `refreshed`, a free-text `note`, and
+  `graduates` (who was surveyed), `refreshed`, a free-text `note`, and
   `departments` keyed by the survey's own groups: `biomedical`, `chemical`, `civil`, `computer engineering`,
   `computing`, `electrical and computer`, `materials`, `mechanical`. Each has `employers` and `titles` as
   `[name, count, pay]` rows. Counts are written as the dashboard prints them: `"<5"` (2 to 4, since a row
@@ -400,28 +400,25 @@ internal files can deploy; the box is then shorter or left out.
 and figures stay in `data/internal/` and `data/careers.json`; tests use made-up employers. The college has said the
 PDF may show the employer names; it shows no figures.
 
-**What the box shows** (`careers.box()`), for the chat's departments as `summary.departments()` finds them (up
-to three):
+**What the box shows** (`careers.box()`, drawn by `careers_html()`), for the chat's departments as
+`summary.departments()` finds them (up to three): two bulleted lists side by side, up to 8 employers each, with
+the majors they cover (`MAJORS`) under each heading.
 
-1. A line per department with survey employers: "recent graduates went to work at …", up to 6, most reported
-   first, then alphabetical. Electrical & Computer Engineering merges the survey's `electrical and computer`
-   and `computer engineering` groups, counting an employer in both once. A group with no employer rows gets no
-   line. No pay, counts or job titles: the survey covers only a small part of each
-   graduating class, so its averages aren't shown, and `app.sync careers` leaves pay out of `careers.json`.
-2. One line of career fair employers in related fields, up to 8: those whose industry is in `INDUSTRIES` for
-   any of the chat's departments, the ones at the most fairs first. Departments take
-   turns, so one can't fill the line. Employers already named above are skipped, including a name that starts with the other's words ("Example" and "Example Health").
-3. With no department, or nothing related: employers that came to every fair in the lists, alphabetical, up
-   to 10. If fewer than 4 came to every one, the ones that came most often, worded that way.
-4. A gray footnote: the sources, with the survey's `graduates` and the first and last fair terms taken from the
-   data; that these are examples, not a complete list or a promise of a job, and that graduates apply to
-   employers anywhere; and a link to [careers.utah.edu/events](https://careers.utah.edu/events/). It doesn't
-   say the employers are in Utah: the lists include employers based elsewhere, and the survey's results
-   weren't limited to one location.
+1. **Career fair companies:** employers whose industry is in `INDUSTRIES` for any of the chat's departments, the
+   ones at the most fairs first. Employers already in the graduates' list are skipped, including a name that
+   starts with the other's words ("Example" and "Example Health"). With no department, or nothing related, it
+   lists employers that came to every fair (or most often, if fewer than 4 came to every one), under "All
+   engineering majors".
+2. **Where graduates are working:** the survey's employers, most reported first, then alphabetical. Electrical &
+   Computer Engineering merges the survey's `electrical and computer` and `computer engineering` groups, counting
+   an employer in both once. A department with no employer rows isn't named; with none at all, this list is left
+   out and the other takes the full width.
 
-The heading is "Where U engineers work", or "Career fair employers" when no survey line is shown. Names lose
-their legal suffixes for reading ("Example Aerospace Co." prints as "Example Aerospace", but "Smith & Company"
-stays whole), "University of …" gets a "the", and a list with a comma inside a name uses semicolons.
+Departments take turns filling each list, so one can't crowd out another. There's no pay, count or job title: the
+survey covers only a small part of each graduating class, so its averages aren't shown, and `app.sync careers`
+leaves pay out of `careers.json`. The box has no source note; the maintainer removed it to keep the box easy to
+read. Names lose their legal suffixes ("Example Aerospace Co." prints as "Example Aerospace", but "Smith &
+Company" stays whole), and names over 40 characters are skipped because they wrap over several lines.
 
 `INDUSTRIES` uses the fair lists' own industry labels:
 

@@ -384,36 +384,19 @@ def _host_path(url: str) -> str:
 
 
 def careers_html(box: dict | None) -> str:
-    """The "Where U engineers work" box from careers.box(): built from U Career Success data, never by the model."""
+    """The two employer lists from careers.box(): built from U Career Success data, never by the model."""
     if not box:
         return ""
-    items = [f"<li><strong>{html.escape(d['name'])}:</strong> recent graduates went to work at "
-             f"{html.escape(careers.join(d['employers']))}.</li>" for d in box["departments"]]
-    fair, terms = box.get("fairs"), box.get("terms") or []
-    if fair:
-        names = html.escape(careers.join(fair["employers"]))
-        first, last = (html.escape(t) for t in (terms[0], terms[-1]))
-        if fair["kind"] == "related":
-            items.append(f"<li><strong>At the U’s STEM career fairs:</strong> employers in related fields include "
-                         f"{names}.</li>")
-        elif first == last:
-            items.append(f"<li>Employers at the U’s STEM career fair in {first} include {names}.</li>")
-        elif fair["kind"] == "every":
-            items.append(f"<li>Employers that came to every U STEM career fair from {first} to {last} include "
-                         f"{names}.</li>")
-        else:
-            items.append(f"<li>Employers that came most often to the U’s STEM career fairs, {first} to {last}, "
-                         f"include {names}.</li>")
-    sources = []
-    if box["departments"]:
-        sources.append(f"its survey of {html.escape(box['graduates'])}")
-    if fair:
-        sources.append("its STEM career fair " + (f"list, {first}" if first == last else f"lists, {first} to {last}"))
-    heading = "Where U engineers work" if box["departments"] else "Career fair employers"
-    return (f'<section class="careers"><h2>{heading}</h2><ul>{"".join(items)}</ul>'
-            f'<p class="note">From U Career Success: {" and ".join(sources)}. These are examples, not a complete '
-            f"list or a promise of a job, and graduates apply to employers anywhere. Upcoming career fairs: "
-            f'<a href="{careers.EVENTS_PAGE}">careers.utah.edu/events</a></p></section>')
+    columns = []
+    for heading, part in (("Career fair companies", box["fairs"]), ("Where graduates are working", box["graduates"])):
+        if part:
+            majors = html.escape(", ".join(part["majors"]) or "All engineering majors")
+            names = [f"<li>{html.escape(name)}</li>" for name in part["employers"]]
+            half = (len(names) + 1) // 2  # split here: WeasyPrint leaves a gap under CSS columns inside a flex box
+            lists = "".join(f'<ul>{"".join(names[i:i + half])}</ul>' for i in range(0, len(names), half))
+            columns.append(f'<div class="col"><h2>{heading}</h2><p class="majors">{majors}</p>'
+                           f'<div class="lists">{lists}</div></div>')
+    return f'<section class="careers">{"".join(columns)}</section>'
 
 
 def page_html(summary: dict, made: date, fit: str = "") -> str:
@@ -485,12 +468,14 @@ ul.points li { margin: 0 0 5pt; }
 .src, p.src { color: #707271; font-size: 9pt; }
 .steps { background: #f4f4f4; border-left: 3pt solid #BE0000; padding: 2pt 12pt 8pt; margin-top: 14pt; }
 .steps h2 { margin-top: 8pt; }
-.careers { border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000; padding: 1pt 12pt 6pt; margin-top: 14pt;
-  break-inside: avoid; font-size: 9.5pt; line-height: 1.35; }
-.careers h2 { margin: 6pt 0 3pt; }
-.careers ul { margin: 0; padding: 0; list-style: none; }
-.careers li { margin: 0 0 2pt; }
-.careers .note { color: #707271; font-size: 8pt; line-height: 1.3; margin: 4pt 0 0; }
+.careers { display: flex; gap: 24pt; border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000;
+  padding: 8pt 12pt; margin-top: 14pt; break-inside: avoid; font-size: 10pt; line-height: 1.3; }
+.careers .col { flex: 1 1 0; }
+.careers h2 { margin: 0; }
+.careers .majors { margin: 0 0 5pt; color: #707271; font-size: 9.5pt; }
+.careers .lists { display: flex; gap: 12pt; }
+.careers ul { flex: 1 1 0; margin: 0; padding: 0 0 0 11pt; }
+.careers li { margin: 0 0 3pt; }
 .about { break-before: page; border-top: 1pt solid #d6d6d6; padding-top: 12pt; }
 /* When the summary runs past page 1, render() first tries the highlights under it on that last page. */
 .about.follow { break-before: auto; margin-top: 18pt; }

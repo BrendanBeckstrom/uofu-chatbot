@@ -99,7 +99,7 @@ Each depends on something we don't know yet. Keep the current behavior until it'
 - **Crisis reply wording** (`CRISIS` in `app/scope.py`, and the support card in the widget's Contact tab) needs
   sign-off from the University Counseling Center.
 - **Accessibility review** of the widget as embedded (WCAG 2.1 AA).
-- **Employer names in the summary PDF.** Since December 2026 the PDF's "Where U engineers work" box names
+- **Employer names in the summary PDF.** Since December 2026 the PDF's employer box names
   employers from U Career Success's First Destination Survey and its STEM career fair lists (ARCHITECTURE.md,
   "Career data"). The survey PDFs the college received are stamped "Internal Use Only". The maintainer
   confirmed with their college contact on 2026-12-23 that showing the names is fine. Pay isn't shown anywhere
@@ -266,8 +266,7 @@ Grouped by who can answer them.
   message still asks people not to include personal information, and it shows only when a password is required.
 
 **Career data** (U Career Success)
-- Is "From U Career Success: its survey of … and its STEM career fair
-  lists" the credit they want?
+- Do they want a credit in the PDF? It lists the employers without naming a source.
 - Can they send the survey results each year as the dashboard's crosstab or Excel export, by department,
   rather than PDFs?
 

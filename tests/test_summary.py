@@ -26,9 +26,8 @@ config.CAREERS_PATH = _tmp / "careers.json"  # made-up career data, written belo
 guard.spend = guard.SpendGuard(0, _tmp / "spend.json")
 
 RECENT = (date.today() - timedelta(days=40)).isoformat() + "T10:00:00"
-BOX = {"departments": [{"name": "Mechanical Engineering", "employers": ["Example Aerospace", "Big Rail", "Mid Motors"]}],
-       "fairs": {"kind": "related", "employers": ["Sample Robotics", "Lone Fair Energy"]},
-       "graduates": "bachelor's degree graduates of 2001-2003", "terms": ["Spring 2001", "Fall 2002"]}
+BOX = {"fairs": {"majors": ["Mechanical Engineering"], "employers": ["Sample Robotics", "Smith & Company"]},
+       "graduates": {"majors": ["Mechanical Engineering"], "employers": ["Example Aerospace", "Big Rail"]}}
 MECH = "https://www.mech.utah.edu"
 CAPSTONE = MECH + "/capstone/"
 TURNS = [
@@ -176,34 +175,30 @@ def main():
     print("✓ the PDF renders, accessible; cards link with their call to action; no highlights means no About section")
 
     # ---- the employer box ------------------------------------------------------------------------
-    assert "Where U engineers work" not in page_html, "no career data, no box"
+    assert "Career fair companies" not in page_html, "no career data, no box"
     boxed = S.page_html({**out, "careers": BOX}, date.today())
-    assert boxed.index("Next steps") < boxed.index("Where U engineers work") < boxed.index("About the Price College")
-    assert "recent graduates went to work at Example Aerospace, Big Rail and Mid Motors." in boxed
-    assert "employers in related fields include Sample Robotics and Lone Fair Energy." in boxed
-    assert ("its survey of bachelor's degree graduates of 2001-2003 and its STEM career fair lists, Spring 2001 to "
-            "Fall 2002.") in boxed.replace("&#x27;", "'"), "the footnote's years and terms come from the data"
-    assert '<a href="https://careers.utah.edu/events/">' in boxed and "in Utah" not in boxed
-    fairs_only = S.page_html({**out, "careers": {**BOX, "departments": [], "graduates": "",
-                                                 "fairs": {"kind": "every", "employers": ["Widget Bridges"]}}},
+    assert (boxed.index("Next steps") < boxed.index("Career fair companies") < boxed.index("Where graduates are working")
+            < boxed.index("About the Price College"))
+    assert "<ul><li>Sample Robotics</li></ul><ul><li>Smith &amp; Company</li></ul>" in boxed and "<li>Example Aerospace</li>" in boxed
+    assert boxed.count('<p class="majors">Mechanical Engineering</p>') == 2, "each list names its major"
+    assert "Career Success" not in boxed, "no source note (the maintainer's choice)"
+    fairs_only = S.page_html({**out, "careers": {"graduates": None, "fairs": {"majors": [], "employers": ["Widget"]}}},
                              date.today())
-    assert "Where U engineers work" not in fairs_only and "Career fair employers" in fairs_only
-    assert "came to every U STEM career fair from Spring 2001 to Fall 2002 include Widget Bridges." in fairs_only
-    assert "survey" not in fairs_only[fairs_only.index("Career fair employers"):], "no survey line, no survey credit"
+    assert "Where graduates are working" not in fairs_only and "All engineering majors" in fairs_only
 
     pdf = S.render({**six, "careers": BOX})
     pages = PdfReader(io.BytesIO(pdf)).pages
-    assert len(pages) == 2 and "Where U engineers work" in pages[0].extract_text(), \
+    assert len(pages) == 2 and "Where graduates are working" in pages[0].extract_text(), \
         "the box ends page 1; the highlights keep a page of their own"
     long_points = [{"text": "Seniors work in teams of 4-6 on a year-long design project with a company sponsor "
                             "that meets with the team every few weeks. " * 3, "url": ""}] * 6
     long = {**out, "key_points": long_points, "next_steps": out["next_steps"] * 3, "careers": BOX}
     pages = PdfReader(io.BytesIO(S.render({**long, "highlights": []}))).pages
-    assert len(pages) == 2 and "Where U engineers work" in pages[1].extract_text(), "the box moves whole to page 2"
+    assert len(pages) == 2 and "Where graduates are working" in pages[1].extract_text(), "the box moves whole to page 2"
     pages = PdfReader(io.BytesIO(S.render(long))).pages
     assert len(pages) == 2 and "More worth knowing" in pages[1].extract_text(), \
         "when the summary spills onto page 2, the highlights fit under it there rather than start page 3"
-    print("✓ the employer box sits between the next steps and the highlights, worded from the data")
+    print("✓ the employer box sits between the next steps and the highlights: two bulleted lists")
 
     # ---- the endpoint ----------------------------------------------------------------------------
     from app import server
@@ -229,7 +224,7 @@ def main():
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf", (r.status_code, r.text[:200])
     assert r.content.startswith(b"%PDF") and "attachment" in r.headers["content-disposition"]
     first = PdfReader(io.BytesIO(r.content)).pages[0].extract_text()
-    assert "went to work at Example Aerospace." in " ".join(first.split()), "career data is read when the PDF is made"
+    assert "Where graduates are working" in first and "Example Aerospace" in first, "career data is read when the PDF is made"
     sent = fake.requests[0]["messages"][0]["content"]
     assert "cake" not in sent and "<college_pages>" in sent, "declined turns never reach the model"
     assert guard.spend.spent > 0, "the call counts toward the daily budget"
