@@ -36,7 +36,7 @@ INDUSTRIES = {
     "cs": {"Internet & Software", "Information Technology", "Electronic & Computer Hardware", "Financial Services",
            "Investment Banking"},
 }
-MAX_EMPLOYERS, MIN_EVERY = 16, 4  # employers in the box; how many must have come to every fair to list only those
+MAX_EMPLOYERS = 16
 MAX_NAME = 40  # longer names wrap over several lines of the narrow columns, so they're left out
 TERM_RE = re.compile(r"^(Spring|Summer|Fall) (\d{4})$")
 SEASONS = {"Spring": 0, "Summer": 1, "Fall": 2}
@@ -209,6 +209,32 @@ def read_fairs(paths: list[Path], log=print) -> dict:
             "employers": sorted(seen.values(), key=lambda e: e["name"].lower())}
 
 
+def _read_featured(path: Path, data: dict, hidden: set[str]) -> dict[str, list[str]]:
+    """featured.txt: the employers to show first, under a [site] line per department.
+    Raises on a name that isn't in that department's survey or on a fair list, so the box can't claim an employer the
+    data doesn't have."""
+    featured, site = {}, None
+    fairs = [e["name"] for e in (data["fairs"] or {}).get("employers", [])]
+    for line in path.read_text().splitlines() if path.exists() else []:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            site = line.strip("[] ")
+            if site not in INDUSTRIES:
+                raise ValueError(f"{path.name}: unknown department [{site}]")
+            surveyed = [e["name"] for e in (_survey_rows(data["survey"], site) if data["survey"] else [])]
+            known = {_key(name): name for name in fairs + surveyed}
+            featured[site] = []
+        elif site is None:
+            raise ValueError(f"{path.name}: {line!r} comes before any [department] line")
+        elif _key(line) not in hidden:
+            if _key(line) not in known:
+                raise ValueError(f"{path.name}: {line!r} isn't in the data for [{site}]")
+            featured[site].append(known[_key(line)])
+    return featured
+
+
 def build(internal: Path | None = None, out: Path | None = None, log=print) -> dict:
     """Reads data/internal/ and writes data/careers.json. Missing inputs give a valid file without that part."""
     internal, out = internal or config.INTERNAL_DIR, out or config.CAREERS_PATH
@@ -231,6 +257,7 @@ def build(internal: Path | None = None, out: Path | None = None, log=print) -> d
     for part in [data["fairs"], *(data["survey"] or {}).get("departments", {}).values()]:
         if part and hidden:
             part["employers"] = [e for e in part["employers"] if _key(e["name"]) not in hidden]
+    data["featured"] = _read_featured(internal / "featured.txt", data, hidden)
     write_atomic(out, data)
     log(f"[careers] wrote {out}")
     return data
@@ -276,12 +303,16 @@ def _take_turns(queues: list[list[dict]], limit: int) -> list[dict]:
 
 
 def box(sites: list[str], data: dict | None = None) -> list[str] | None:
-    """The PDF's employers for a chat about these departments (site keys, as summary.departments() gives them): where
-    graduates went first, then career fair employers. None without career data. data is careers.json; read fresh by
-    default."""
+    """The PDF's employers for a chat about these departments (site keys, as summary.departments() gives them): the
+    featured ones, then where graduates went, then career fair employers. None without a department or
+    career data. data is careers.json; read fresh by default."""
     data = load() if data is None else data
     survey, fairs = (data or {}).get("survey"), (data or {}).get("fairs")
-    picked = _take_turns([_survey_rows(survey, s) for s in sites] if survey else [], MAX_EMPLOYERS)
+    featured = (data or {}).get("featured") or {}
+    picked = _take_turns([[{"name": n} for n in featured.get(s, [])] for s in sites], MAX_EMPLOYERS)
+    shown = [_words(e["name"]) for e in picked]
+    picked += _take_turns([[e for e in _survey_rows(survey, s) if not _shown(e["name"], shown)] for s in sites]
+                          if survey else [], MAX_EMPLOYERS - len(picked))
     room = MAX_EMPLOYERS - len(picked)
     if room and fairs and fairs.get("employers") and fairs.get("terms"):
         shown = [_words(e["name"]) for e in picked]
@@ -289,8 +320,5 @@ def box(sites: list[str], data: dict | None = None) -> list[str] | None:
                        if len(display(e["name"])) <= MAX_NAME and not _shown(e["name"], shown)),
                       key=lambda e: (-len(e["terms"]), e["name"].lower()))
         related = _take_turns([[e for e in pool if e["industry"] in INDUSTRIES.get(s, set())] for s in sites], room)
-        if not picked and not related:
-            every = [e for e in pool if len(e["terms"]) == len(fairs["terms"])]
-            related = sorted((every if len(every) >= MIN_EVERY else pool)[:room], key=lambda e: e["name"].lower())
         picked += related
     return [display(e["name"]) for e in picked] or None

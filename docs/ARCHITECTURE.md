@@ -408,6 +408,9 @@ from the public sites: the maintainer keeps the originals.
   other sheets are skipped. They're read with the standard library, no spreadsheet package.
 - `hide.txt` (optional): employers to leave out of the PDF, one per line, with or without the legal suffix.
   Rebuild after changing it.
+- `featured.txt` (optional): well-known employers to show first, in order, under a `[mech]`-style line per
+  department (the site keys in `INDUSTRIES`). The build stops on a name that isn't in that department's survey or on
+  a fair list.
 
 **`python -m app.sync careers`** checks both and writes `data/careers.json`: the survey's rows sorted by count
 (never by pay), and each fair employer once, with the terms it came to and its newest spelling and industry.
@@ -423,14 +426,16 @@ PDF may show the employer names; it shows no figures.
 **What the box shows** (`careers.box()`, drawn by `careers_html()`): one bulleted list, "Companies that recruit U
 engineers", of up to 16 employers for the chat's departments as `summary.departments()` finds them (up to three).
 
-1. **Where graduates went, first:** the survey's employers, most reported first, then alphabetical. Electrical &
+1. **Featured employers first** (`featured.txt`), the names students are likely to know. The maintainer asked for
+   this: many survey counts are tied, so the alphabet was deciding who made the list.
+2. **Then where graduates went:** the survey's employers, most reported first, then alphabetical. Electrical &
    Computer Engineering merges the survey's `electrical and computer` and `computer engineering` groups, counting
    an employer in both once.
-2. **Career fair employers fill the rest:** those whose industry is in `INDUSTRIES` for any of the chat's
+3. **Career fair employers fill the rest:** those whose industry is in `INDUSTRIES` for any of the chat's
    departments, the ones at the most fairs first. Employers already listed are skipped, including a name that
    starts with the other's words ("Example" and "Example Health").
-3. **With no department, or nothing to show for it:** employers that came to every fair, or most often if fewer than
-   4 came to every one.
+
+A chat about no particular department gets no box.
 
 The two sources share one list because readers don't need the difference. The title says "recruit" rather than
 "where graduates work" because coming to a fair doesn't show that an employer hired anyone.

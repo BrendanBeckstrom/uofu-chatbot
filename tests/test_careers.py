@@ -167,12 +167,7 @@ def main():
     assert C.box(["ece"], long_name) == ["Sample Tanks"], "names too long for a column are skipped"
 
     assert C.box(["mse"], data) == ["Example Aerospace", "Sample Robotics", "Big Rail"], "no survey employers: fairs only"
-    assert C.box([], data) == ["Demo Software", "Example Aerospace", "Sample Robotics", "Widget Bridges"], \
-        "no department: employers at every fair, alphabetical"
-    only_construction = {"survey": None, "fairs": {"terms": fairs["terms"], "employers": [
-        e for e in fairs["employers"] if e["industry"] in ("Construction", "Civil Engineering")]}}
-    assert C.box(["bme"], only_construction) == ["Smith & Company", "Widget Bridges"], \
-        "nothing related: the most frequent employers, since fewer than four came to every fair"
+    assert C.box([], data) is None, "no department, no box"
     print("✓ the box: survey employers per department, related fair employers, the fallback without a department")
 
     (internal / "hide.txt").write_text("big rail\n\nSample Robotics\n")
@@ -180,6 +175,20 @@ def main():
     assert "Big Rail" not in str(C.box(["mech", "mse"], hidden)) and "Sample Robotics" not in str(hidden)
     assert C.box(["mech"], hidden)[0] == "Mid Motors"
     print("✓ employers in hide.txt are left out")
+
+    (internal / "featured.txt").write_text("# note\n[mech]\nLone Fair Energy\nMid Motors\nBig Rail\n")
+    picks = C.build(internal, tmp / "featured.json", log=lambda m: None)
+    mech = C.box(["mech"], picks)
+    assert mech[:3] == ["Lone Fair Energy", "Mid Motors", "Alpha Drones"] and len(mech) == len(set(mech)), \
+        "featured first in the file's order, then the usual order; hide.txt still wins (Big Rail)"
+    for bad in ("[mech]\nMade Up Motors\n", "[mech]\nVolt Power\n", "[nope]\n", "Mid Motors\n"):
+        (internal / "featured.txt").write_text(bad)
+        try:
+            C.build(internal, tmp / "bad.json", log=lambda m: None)
+        except ValueError:
+            continue
+        raise AssertionError(f"featured.txt should have been rejected: {bad!r}")
+    print("✓ featured.txt employers come first, and only ones in the data are accepted")
 
     empty = C.build(tmp / "nothing-here", tmp / "empty.json", log=lambda m: None)
     assert empty["survey"] is None and empty["fairs"] is None
