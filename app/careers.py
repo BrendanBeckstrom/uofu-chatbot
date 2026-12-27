@@ -36,7 +36,7 @@ INDUSTRIES = {
     "cs": {"Internet & Software", "Information Technology", "Electronic & Computer Hardware", "Financial Services",
            "Investment Banking"},
 }
-MAX_EMPLOYERS, MIN_EVERY = 8, 4  # employers per list; how many must have come to every fair to list only those
+MAX_EMPLOYERS, MIN_EVERY = 16, 4  # employers in the box; how many must have come to every fair to list only those
 MAX_NAME = 40  # longer names wrap over several lines of the narrow columns, so they're left out
 TERM_RE = re.compile(r"^(Spring|Summer|Fall) (\d{4})$")
 SEASONS = {"Spring": 0, "Summer": 1, "Fall": 2}
@@ -262,38 +262,35 @@ def _survey_rows(survey: dict, site: str) -> list[dict]:
                   key=lambda r: (-r["low"], r["name"].lower()))
 
 
-def _take_turns(queues: list[list[dict]]) -> list[dict]:
-    """Up to MAX_EMPLOYERS different employers, one from each department in turn, so one can't fill the list."""
+def _take_turns(queues: list[list[dict]], limit: int) -> list[dict]:
+    """Up to `limit` different employers, one from each department in turn, so one can't fill the list."""
     queues, picked, seen = [list(q) for q in queues], [], set()
-    while any(queues) and len(picked) < MAX_EMPLOYERS:
+    while any(queues) and len(picked) < limit:
         for queue in queues:
             while queue and _key(queue[0]["name"]) in seen:
                 queue.pop(0)
-            if queue and len(picked) < MAX_EMPLOYERS:
+            if queue and len(picked) < limit:
                 picked.append(queue.pop(0))
                 seen.add(_key(picked[-1]["name"]))
     return picked
 
 
-def _names(employers: list[dict]) -> list[str]:
-    return [display(e["name"]) for e in employers]
-
-
-def box(sites: list[str], data: dict | None = None) -> dict | None:
-    """The PDF's two employer lists for a chat about these departments (site keys, as summary.departments() gives
-    them), or None without career data. data is careers.json; read fresh by default."""
+def box(sites: list[str], data: dict | None = None) -> list[str] | None:
+    """The PDF's employers for a chat about these departments (site keys, as summary.departments() gives them): where
+    graduates went first, then career fair employers. None without career data. data is careers.json; read fresh by
+    default."""
     data = load() if data is None else data
     survey, fairs = (data or {}).get("survey"), (data or {}).get("fairs")
-    working = _take_turns([_survey_rows(survey, s) for s in sites] if survey else [])
-    fair = []
-    if fairs and fairs.get("employers") and fairs.get("terms"):
-        shown = [_words(e["name"]) for e in working]
+    picked = _take_turns([_survey_rows(survey, s) for s in sites] if survey else [], MAX_EMPLOYERS)
+    room = MAX_EMPLOYERS - len(picked)
+    if room and fairs and fairs.get("employers") and fairs.get("terms"):
+        shown = [_words(e["name"]) for e in picked]
         pool = sorted((e for e in fairs["employers"]
                        if len(display(e["name"])) <= MAX_NAME and not _shown(e["name"], shown)),
                       key=lambda e: (-len(e["terms"]), e["name"].lower()))
-        fair = _take_turns([[e for e in pool if e["industry"] in INDUSTRIES.get(s, set())] for s in sites])
-        if not fair:
+        related = _take_turns([[e for e in pool if e["industry"] in INDUSTRIES.get(s, set())] for s in sites], room)
+        if not picked and not related:
             every = [e for e in pool if len(e["terms"]) == len(fairs["terms"])]
-            picked = every if len(every) >= MIN_EVERY else pool
-            fair = sorted(picked[:MAX_EMPLOYERS], key=lambda e: e["name"].lower())
-    return {"fairs": _names(fair), "graduates": _names(working)} if fair or working else None
+            related = sorted((every if len(every) >= MIN_EVERY else pool)[:room], key=lambda e: e["name"].lower())
+        picked += related
+    return [display(e["name"]) for e in picked] or None

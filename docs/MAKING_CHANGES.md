@@ -231,7 +231,7 @@ live. The bot names it when one of the site's pages is old.
   the words that tie a chat to a department.
 - Keep the checks in `check()`; they are what stops a made-up figure or an old ranking from reaching a
   U-branded page.
-- The employer box on page 1 ("Career fair companies" and "Where graduates are working") isn't written by the model. Its wording is
+- The employer box on page 1 ("Companies that recruit U engineers") isn't written by the model. Its wording is
   `careers_html()` in `app/summary.py`; which employers it picks is `box()` in `app/careers.py`, with
   `INDUSTRIES` (which career fair industries count as related to each department, using the fair lists' exact
   labels), `SURVEY_GROUPS` and `MAX_EMPLOYERS`. ARCHITECTURE.md,

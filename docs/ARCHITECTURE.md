@@ -420,24 +420,27 @@ internal files can deploy; the box is then shorter or left out.
 and figures stay in `data/internal/` and `data/careers.json`; tests use made-up employers. The college has said the
 PDF may show the employer names; it shows no figures.
 
-**What the box shows** (`careers.box()`, drawn by `careers_html()`), for the chat's departments as
-`summary.departments()` finds them (up to three): two bulleted lists side by side, up to 8 employers each.
-They don't name the majors; the chat already makes that clear.
+**What the box shows** (`careers.box()`, drawn by `careers_html()`): one bulleted list, "Companies that recruit U
+engineers", of up to 16 employers for the chat's departments as `summary.departments()` finds them (up to three).
 
-1. **Career fair companies:** employers whose industry is in `INDUSTRIES` for any of the chat's departments, the
-   ones at the most fairs first. Employers already in the graduates' list are skipped, including a name that
-   starts with the other's words ("Example" and "Example Health"). With no department, or nothing related, it
-   lists employers that came to every fair (or most often, if fewer than 4 came to every one).
-2. **Where graduates are working:** the survey's employers, most reported first, then alphabetical. Electrical &
+1. **Where graduates went, first:** the survey's employers, most reported first, then alphabetical. Electrical &
    Computer Engineering merges the survey's `electrical and computer` and `computer engineering` groups, counting
-   an employer in both once. With no employer rows at all, this list is left out and the other takes the full
-   width.
+   an employer in both once.
+2. **Career fair employers fill the rest:** those whose industry is in `INDUSTRIES` for any of the chat's
+   departments, the ones at the most fairs first. Employers already listed are skipped, including a name that
+   starts with the other's words ("Example" and "Example Health").
+3. **With no department, or nothing to show for it:** employers that came to every fair, or most often if fewer than
+   4 came to every one.
 
-Departments take turns filling each list, so one can't crowd out another. There's no pay, count or job title: the
+The two sources share one list because readers don't need the difference. The title says "recruit" rather than
+"where graduates work" because coming to a fair doesn't show that an employer hired anyone.
+
+Departments take turns filling the list, so one can't crowd out another. There's no pay, count or job title: the
 survey covers only a small part of each graduating class, so its averages aren't shown, and `app.sync careers`
-leaves pay out of `careers.json`. The box has no source note; the maintainer removed it to keep the box easy to
-read. Names lose their legal suffixes ("Example Aerospace Co." prints as "Example Aerospace", but "Smith &
-Company" stays whole), and names over 40 characters are skipped because they wrap over several lines.
+leaves pay out of `careers.json`. The box doesn't name the majors, which the chat makes clear, or a source; the
+maintainer removed the source note to keep the box easy to read. Names lose their legal suffixes ("Example Aerospace
+Co." prints as "Example Aerospace", but "Smith & Company" stays whole), and names over 40 characters are skipped
+because they wrap over several lines.
 
 `INDUSTRIES` uses the fair lists' own industry labels:
 

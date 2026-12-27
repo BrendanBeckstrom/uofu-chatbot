@@ -147,51 +147,39 @@ def main():
 
     # ---- what the box shows --------------------------------------------------------------------------
     box = C.box(["mech"], data)
-    assert box["graduates"][:6] == [
-        "Big Rail", "Mid Motors", "Alpha Drones", "Beta Labs", "Example Aerospace", "Gamma Gears"], \
-        "most reported first, then alphabetical; never by pay (Zed Works pays most)"
-    assert box["fairs"] == ["Sample Robotics", "Lone Fair Energy"], \
-        "related industries, most fairs first, without employers the graduates' list already names"
-
-    assert C.box(["ece"], data)["graduates"] == ["Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems"], \
+    assert box[:6] == ["Big Rail", "Mid Motors", "Alpha Drones", "Beta Labs", "Example Aerospace", "Gamma Gears"], \
+        "graduates' employers first, most reported first, then alphabetical; never by pay (Zed Works pays most)"
+    assert box[-2:] == ["Sample Robotics", "Lone Fair Energy"] and len(box) == len(set(box)), \
+        "then career fair employers in related industries, most fairs first, none named twice"
+    assert C.box(["ece"], data)[:4] == ["Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems"], \
         "the two survey groups merge, one employer counted across both"
-    assert C.box(["cs"], data)["graduates"] == ["University of Example"]
-
-    two = C.box(["cs", "ece"], data)
-    assert two["graduates"] == ["University of Example", "Volt Power", "Chip Makers", "Alpha Circuits",
-                                "Logic Systems"]
-    assert two["fairs"] == ["Demo Software", "Example Aerospace", "Lone Fair Energy"], \
-        "industries of both departments"
+    assert C.box(["cs", "ece"], data) == [
+        "University of Example", "Volt Power", "Chip Makers", "Alpha Circuits", "Logic Systems",
+        "Demo Software", "Example Aerospace", "Lone Fair Energy"], "both departments' graduates, then both's fairs"
 
     crowded = {"survey": None, "fairs": {"terms": ["Fall 2025"], "employers": [
-        {"name": f"Example Defense {c}", "industry": "Defense", "terms": ["Fall 2025"]} for c in "ABCDEFGHI"] + [
+        {"name": f"Example Defense {c}", "industry": "Defense", "terms": ["Fall 2025"]} for c in "ABCDEFGHIJKLMNOPQR"] + [
         {"name": "Example Software", "industry": "Internet & Software", "terms": ["Fall 2025"]}]}}
-    both = C.box(["ece", "cs"], crowded)["fairs"]
-    assert "Example Software" in both and len(both) == 8, "one department can't fill the list; at most eight"
-
+    both = C.box(["ece", "cs"], crowded)
+    assert "Example Software" in both and len(both) == 16, "one department can't fill the list; at most sixteen"
     long_name = {"survey": None, "fairs": {"terms": ["Fall 2025"], "employers": [
         {"name": n, "industry": "Defense", "terms": ["Fall 2025"]} for n in ("Example " + "Shipyard " * 5, "Sample Tanks")]}}
-    assert C.box(["ece"], long_name)["fairs"] == ["Sample Tanks"], "names too long for a column are skipped"
+    assert C.box(["ece"], long_name) == ["Sample Tanks"], "names too long for a column are skipped"
 
-    mse = C.box(["mse"], data)
-    assert mse["graduates"] == [], "no survey employers: no graduates' list"
-    assert mse["fairs"] == ["Example Aerospace", "Sample Robotics", "Big Rail"]
-
-    alone = C.box([], data)
-    assert alone == {"graduates": [], "fairs": [
-        "Demo Software", "Example Aerospace", "Sample Robotics", "Widget Bridges"]}, \
+    assert C.box(["mse"], data) == ["Example Aerospace", "Sample Robotics", "Big Rail"], "no survey employers: fairs only"
+    assert C.box([], data) == ["Demo Software", "Example Aerospace", "Sample Robotics", "Widget Bridges"], \
         "no department: employers at every fair, alphabetical"
     only_construction = {"survey": None, "fairs": {"terms": fairs["terms"], "employers": [
         e for e in fairs["employers"] if e["industry"] in ("Construction", "Civil Engineering")]}}
-    assert C.box(["bme"], only_construction)["fairs"] == ["Smith & Company", "Widget Bridges"], \
+    assert C.box(["bme"], only_construction) == ["Smith & Company", "Widget Bridges"], \
         "nothing related: the most frequent employers, since fewer than four came to every fair"
     print("✓ the box: survey employers per department, related fair employers, the fallback without a department")
 
     (internal / "hide.txt").write_text("big rail\n\nSample Robotics\n")
     hidden = C.build(internal, tmp / "hidden.json", log=lambda m: None)
     assert "Big Rail" not in str(C.box(["mech", "mse"], hidden)) and "Sample Robotics" not in str(hidden)
-    assert C.box(["mech"], hidden)["graduates"][0] == "Mid Motors"
-    print("✓ employers in hide.txt are left out of both lists")
+    assert C.box(["mech"], hidden)[0] == "Mid Motors"
+    print("✓ employers in hide.txt are left out")
 
     empty = C.build(tmp / "nothing-here", tmp / "empty.json", log=lambda m: None)
     assert empty["survey"] is None and empty["fairs"] is None

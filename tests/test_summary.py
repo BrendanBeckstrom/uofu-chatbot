@@ -26,7 +26,7 @@ config.CAREERS_PATH = _tmp / "careers.json"  # made-up career data, written belo
 guard.spend = guard.SpendGuard(0, _tmp / "spend.json")
 
 RECENT = (date.today() - timedelta(days=40)).isoformat() + "T10:00:00"
-BOX = {"fairs": ["Sample Robotics", "Smith & Company"], "graduates": ["Example Aerospace", "Big Rail"]}
+BOX = ["Example Aerospace", "Big Rail", "Sample Robotics", "Smith & Company", "Mid Motors"]
 MECH = "https://www.mech.utah.edu"
 CAPSTONE = MECH + "/capstone/"
 TURNS = [
@@ -174,29 +174,26 @@ def main():
     print("✓ the PDF renders, accessible; cards link with their call to action; no highlights means no About section")
 
     # ---- the employer box ------------------------------------------------------------------------
-    assert "Career fair companies" not in page_html, "no career data, no box"
+    title = "Companies that recruit U engineers"
+    assert title not in page_html, "no career data, no box"
     boxed = S.page_html({**out, "careers": BOX}, date.today())
-    assert (boxed.index("Next steps") < boxed.index("Career fair companies") < boxed.index("Where graduates are working")
-            < boxed.index("About the Price College"))
-    assert "<ul><li>Sample Robotics</li></ul><ul><li>Smith &amp; Company</li></ul>" in boxed and "<li>Example Aerospace</li>" in boxed
+    assert boxed.index("Next steps") < boxed.index(title) < boxed.index("About the Price College")
+    assert "<ul><li>Sample Robotics</li><li>Smith &amp; Company</li></ul><ul><li>Mid Motors</li></ul>" in boxed
     assert "Career Success" not in boxed, "no source note (the maintainer's choice)"
-    fairs_only = S.page_html({**out, "careers": {"graduates": [], "fairs": ["Widget"]}},
-                             date.today())
-    assert "Where graduates are working" not in fairs_only and "<li>Widget</li>" in fairs_only
 
     pdf = S.render({**six, "careers": BOX})
     pages = PdfReader(io.BytesIO(pdf)).pages
-    assert len(pages) == 2 and "Where graduates are working" in pages[0].extract_text(), \
+    assert len(pages) == 2 and title in pages[0].extract_text(), \
         "the box ends page 1; the highlights keep a page of their own"
     long_points = [{"text": "Seniors work in teams of 4-6 on a year-long design project with a company sponsor "
                             "that meets with the team every few weeks. " * 3, "url": ""}] * 6
     long = {**out, "key_points": long_points, "next_steps": out["next_steps"] * 3, "careers": BOX}
     pages = PdfReader(io.BytesIO(S.render({**long, "highlights": []}))).pages
-    assert len(pages) == 2 and "Where graduates are working" in pages[1].extract_text(), "the box moves whole to page 2"
+    assert len(pages) == 2 and title in pages[1].extract_text(), "the box moves whole to page 2"
     pages = PdfReader(io.BytesIO(S.render(long))).pages
     assert len(pages) == 2 and "More worth knowing" in pages[1].extract_text(), \
         "when the summary spills onto page 2, the highlights fit under it there rather than start page 3"
-    print("✓ the employer box sits between the next steps and the highlights: two bulleted lists")
+    print("✓ the employer box sits between the next steps and the highlights: one bulleted list")
 
     # ---- the endpoint ----------------------------------------------------------------------------
     from app import server
@@ -222,7 +219,7 @@ def main():
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf", (r.status_code, r.text[:200])
     assert r.content.startswith(b"%PDF") and "attachment" in r.headers["content-disposition"]
     first = PdfReader(io.BytesIO(r.content)).pages[0].extract_text()
-    assert "Where graduates are working" in first and "Example Aerospace" in first, "career data is read when the PDF is made"
+    assert title in first and "Example Aerospace" in first, "career data is read when the PDF is made"
     sent = fake.requests[0]["messages"][0]["content"]
     assert "cake" not in sent and "<college_pages>" in sent, "declined turns never reach the model"
     assert guard.spend.spent > 0, "the call counts toward the daily budget"

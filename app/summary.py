@@ -383,19 +383,15 @@ def _host_path(url: str) -> str:
     return (u.hostname or "").removeprefix("www.") + (u.path.rstrip("/") if len(u.path) < 60 else u.path[:57] + "…")
 
 
-def careers_html(box: dict | None) -> str:
-    """The two employer lists from careers.box(): built from U Career Success data, never by the model."""
-    if not box:
+def careers_html(employers: list[str] | None) -> str:
+    """The employers from careers.box(): built from U Career Success data, never by the model."""
+    if not employers:
         return ""
-    columns = []
-    for heading, employers in (("Career fair companies", box["fairs"]),
-                               ("Where graduates are working", box["graduates"])):
-        if employers:
-            names = [f"<li>{html.escape(name)}</li>" for name in employers]
-            half = (len(names) + 1) // 2  # split here: WeasyPrint leaves a gap under CSS columns inside a flex box
-            lists = "".join(f'<ul>{"".join(names[i:i + half])}</ul>' for i in range(0, len(names), half))
-            columns.append(f'<div class="col"><h2>{heading}</h2><div class="lists">{lists}</div></div>')
-    return f'<section class="careers">{"".join(columns)}</section>'
+    names = [f"<li>{html.escape(name)}</li>" for name in employers]
+    rows = -(-len(names) // 4)  # split here: WeasyPrint leaves a gap under CSS columns inside a flex box
+    lists = "".join(f'<ul>{"".join(names[i:i + rows])}</ul>' for i in range(0, len(names), rows))
+    return (f'<section class="careers"><h2>Companies that recruit U engineers</h2>'
+            f'<div class="lists">{lists}</div></section>')
 
 
 def page_html(summary: dict, made: date, fit: str = "") -> str:
@@ -467,9 +463,8 @@ ul.points li { margin: 0 0 5pt; }
 .src, p.src { color: #707271; font-size: 9pt; }
 .steps { background: #f4f4f4; border-left: 3pt solid #BE0000; padding: 2pt 12pt 8pt; margin-top: 14pt; }
 .steps h2 { margin-top: 8pt; }
-.careers { display: flex; gap: 24pt; border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000;
+.careers { border: 1pt solid #d6d6d6; border-top: 3pt solid #BE0000;
   padding: 8pt 12pt; margin-top: 14pt; break-inside: avoid; font-size: 10pt; line-height: 1.3; }
-.careers .col { flex: 1 1 0; }
 .careers h2 { margin: 0 0 5pt; }
 .careers .lists { display: flex; gap: 12pt; }
 .careers ul { flex: 1 1 0; margin: 0; padding: 0 0 0 11pt; }
